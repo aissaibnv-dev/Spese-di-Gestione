@@ -72,7 +72,7 @@ var INC=['Assegno Unico','Deposito','Extra','Rimborso','Salario','Risparmi'];
 var SEED=[];
 var $=function(s){return document.querySelector(s)};
 var db={items:[],seeded:false,cat:{}};
-var ui={cat:null,pick:'',bud:'',fo:null};
+var ui={cat:null,pick:'',bud:'',fo:null,q:0,cp:'',it:'',al:''};
 var PAL=['#e5484d','#f76b15','#e5a50a','#46a758','#12a594','#0091ff','#3e63dd','#8e4ec6','#d6409f','#7c7c78','#a18072','#111111'];
 try{var r=localStorage.getItem('spese_v1');if(r)db=JSON.parse(r)}catch(e){}
 function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[]}
@@ -117,21 +117,60 @@ function renderMese(){
    h+='</div>'});
   h+='</div>'}
  h+='<div class="card"><h2>Movimenti ('+its.length+')</h2>';
- its.forEach(function(i){h+='<div class="row"><div><div>'+dot(i.c)+esc(i.c)+(i.s?' · '+esc(i.s):'')+'</div><div class="mu">'+i.d.slice(8)+'/'+i.d.slice(5,7)+(i.fn?' · '+esc(i.fn):'')+(i.n?' · '+esc(i.n):'')+'</div></div><div style="white-space:nowrap">'+(i.t==='e'?'<span class="in">+ '+eur(i.a)+'</span>':eur(i.a))+'<button class="x" data-del="'+i.id+'">✕</button></div></div>'});
+ its.forEach(function(i){h+='<div class="row"><div><div>'+dot(i.c)+esc(i.c)+(i.s?' · '+esc(i.s):'')+'</div><div class="mu">'+i.d.slice(8)+'/'+i.d.slice(5,7)+(i.fn?' · '+esc(i.fn):'')+(i.n?' · '+esc(i.n):'')+(i.t!=='e'&&isDT(i.c)?' · <span class="tap'+(i.dt?' in':'')+'" data-dt="'+i.id+'" style="display:inline-block;padding:4px 0">'+(i.dt?'detraibile 19%'+(i.al?' · '+esc(i.al):''):'non detraibile')+'</span>':'')+'</div></div><div style="white-space:nowrap">'+(i.t==='e'?'<span class="in">+ '+eur(i.a)+'</span>':eur(i.a))+'<button class="x" data-del="'+i.id+'">✕</button></div></div>'});
  h+='</div>';$('#v-mese').innerHTML=h;
 }
+var FR=129.11;
+function dtCalc(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='Salute'}),tc=Math.round(sum(l)*100),bc=Math.max(0,tc-12911),oth=sum(its.filter(function(i){return i.t!=='e'&&i.c==='Salute'&&!i.dt}));return{l:l,tot:tc/100,base:bc/100,det:Math.round(bc*0.19)/100,oth:oth}}
+function dtBus(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='Bus'}),tc=Math.round(sum(l)*100),bc=Math.min(tc,25000),oth=sum(its.filter(function(i){return i.t!=='e'&&i.c==='Bus'&&!i.dt}));return{l:l,tot:tc/100,base:bc/100,det:Math.round(bc*0.19)/100,over:(tc-bc)/100,oth:oth}}
+function rw(a,b,bold){return'<div class="row"><span class="mu">'+a+'</span><span'+(bold?' style="font-weight:600"':'')+'>'+b+'</span></div>'}
+function nt(t){return'<div class="mu" style="margin-top:14px">'+t+'</div>'}
+function dtCasa(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='Casa'}),q=l.reduce(function(m,i){return Math.max(m,i.q||100)},0),ipc=Math.round(l.reduce(function(s,i){return s+(i.ip||0)},0)*100),sc=Math.round(ipc*q/100),lc=Math.round(400000*q/100),bc=Math.min(sc,lc);if(!l.length)q=100;return{l:l,q:q,rate:sum(l),cap:l.reduce(function(s,i){return s+(i.cp||0)},0),ip:ipc/100,share:sc/100,limit:lc/100,base:bc/100,det:Math.round(bc*0.19)/100,over:(sc-bc)/100,oth:sum(its.filter(function(i){return i.t!=='e'&&i.c==='Casa'&&!i.dt}))}}
+function dtScuola(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='Bambini'}),g={},o=[],det=0;l.forEach(function(i){var n=(i.al||'Alunno').trim(),k=n.toLowerCase();if(!g[k]){g[k]={n:n,k:0,tc:0};o.push(g[k])}g[k].k++;g[k].tc+=Math.round(i.a*100)});o.forEach(function(x){x.tot=x.tc/100;var bc=Math.min(x.tc,100000);x.base=bc/100;x.over=(x.tc-bc)/100;x.det=Math.round(bc*0.19)/100;det+=x.det});return{l:l,g:o,det:Math.round(det*100)/100,oth:sum(its.filter(function(i){return i.t!=='e'&&i.c==='Bambini'&&!i.dt}))}}
+function dtCards(its){var c=dtCalc(its),u=dtBus(its),m=dtCasa(its),sc=dtScuola(its),h='<div class="card"><h2>Detrazioni 730 · totale</h2><div class="mu">Rimborso atteso (19%)</div><div class="big">'+eur(c.det+u.det+m.det+sc.det)+'</div>'+nt('Da indicare nel quadro E del 730/'+(+cy+1)+'. Sono sconti sull’IRPEF: ti tornano solo fino a capienza dell’imposta dovuta. Il 730 precompilato riporta già le spese sanitarie tracciate dalla Tessera Sanitaria: controlla che i totali coincidano.')+'</div>';
+ h+='<div class="card"><h2>Spese sanitarie</h2>'+rw('Spese detraibili ('+c.l.length+')',eur(c.tot))+rw('Franchigia','− '+eur(FR))+rw('Base detraibile',eur(c.base))+rw('Rimborso atteso',eur(c.det),1);
+ if(!c.l.length)h+=nt('Nessuna spesa segnata come detraibile. Quando registri una spesa in Salute, tocca “Sì, 19%”.');
+ else if(c.tot<=FR)h+=nt('Sei sotto la franchigia: finché le spese detraibili restano entro '+eur(FR)+' non c’è detrazione.');
+ if(c.oth>0)h+=nt('Altre spese in Salute non segnate come detraibili: '+eur(c.oth)+'. Per cambiarle tocca “non detraibile” nell’elenco del mese.');
+ h+='</div><div class="card"><h2>Abbonamenti trasporto pubblico</h2>'+rw('Abbonamenti detraibili ('+u.l.length+')',eur(u.tot))+rw('Limite annuo','€ 250,00')+rw('Base detraibile',eur(u.base))+rw('Rimborso atteso',eur(u.det),1);
+ if(!u.l.length)h+=nt('Nessun abbonamento segnato come detraibile. Quando registri una spesa Bus, tocca “Sì, 19%”.');
+ if(u.over>0)h+=nt('Eccedenza oltre il limite, non detraibile: '+eur(u.over)+'.');
+ if(u.oth>0)h+=nt('Altre spese Bus non segnate come detraibili: '+eur(u.oth)+'. Per cambiarle tocca “non detraibile” nell’elenco del mese.');
+ h+=nt('Il limite di 250 € vale in totale per te e i familiari a carico (massimo 47,50 € di sconto). Nel 730/2026: quadro E, righi E8-E10, codice 40. Se il datore di lavoro ti ha rimborsato l’abbonamento (vedi CU), non detrarre quella parte.')+'</div>';
+ h+='<div class="card"><h2>Mutuo prima casa</h2>'+rw('Rate registrate ('+m.l.length+')',eur(m.rate))+rw('Capitale (non detraibile)',eur(m.cap))+rw('Interessi pagati',eur(m.ip))+rw('Tua quota ('+m.q+'%)',eur(m.share))+rw('Limite annuo ('+m.q+'% di 4.000)',eur(m.limit))+rw('Base detraibile',eur(m.base))+rw('Rimborso atteso',eur(m.det),1);
+ if(!m.l.length)h+=nt('Nessuna rata segnata come detraibile. Quando registri una spesa Casa, tocca “Sì, 19%” e inserisci capitale e interessi.');
+ if(m.over>0)h+=nt('Eccedenza oltre il limite, non detraibile: '+eur(m.over)+'.');
+ if(m.oth>0)h+=nt('Altre spese Casa non segnate come detraibili: '+eur(m.oth)+'.');
+ h+=nt('Vale per il mutuo ipotecario per l’acquisto dell’abitazione principale: si detrae il 19% degli interessi, fino a 4.000 € l’anno (760 € di sconto), da dividere tra i cointestatari. Nel limite rientrano anche gli oneri accessori (notaio, perizia…): se li hai pagati, sommali agli interessi. Per la dichiarazione fa fede il certificato interessi della banca. Nel 730/2026: quadro E, rigo E7.')+'</div>';
+ h+='<div class="card"><h2>Spese scolastiche · mensa</h2>';
+ sc.g.forEach(function(g){h+='<div style="margin-bottom:6px"><div style="font-weight:600;margin:12px 0 2px">'+esc(g.n)+'</div>'+rw('Spese detraibili ('+g.k+')',eur(g.tot))+rw('Base detraibile (limite € 1.000)',eur(g.base))+rw('Rimborso atteso',eur(g.det),1)+(g.over>0?nt('Eccedenza oltre il limite, non detraibile: '+eur(g.over)+'.'):'')+'</div>'});
+ if(!sc.g.length)h+=nt('Nessuna spesa segnata come detraibile. Quando registri una spesa Bambini, tocca “Sì, 19%” e scrivi il nome dell’alunno.');
+ if(sc.oth>0)h+=nt('Altre spese Bambini non segnate come detraibili: '+eur(sc.oth)+'. Per cambiarle tocca “non detraibile” nell’elenco del mese.');
+ h+=nt('La mensa scolastica, anche se gestita dal Comune, rientra tra le spese di istruzione: 19% fino a 1.000 € l’anno per ogni alunno (190 € di sconto). Il limite è unico per tutte le spese scolastiche dello stesso alunno (iscrizione, scuolabus, contributi deliberati dalla scuola…) e va ripartito tra i genitori se pagano entrambi. Nel 730/2026: righi E8-E10, codice 12, un rigo per alunno. Pagamento tracciabile (PagoPA, bollettino, carta). Se il datore di lavoro ti rimborsa la mensa (vedi CU), quella parte rientra nello stesso limite.')+'</div>';
+ var all=c.l.concat(u.l,m.l,sc.l);
+ if(all.length)h+='<div class="card"><h2>Spese detraibili</h2>'+all.sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}).map(function(i){return'<div class="row"><span>'+i.d.slice(8)+'/'+i.d.slice(5,7)+'<span class="mu"> · '+esc(i.c)+(i.c==='Casa'&&i.ip>0?' · interessi '+eur(i.ip):i.c==='Bambini'&&i.al?' · '+esc(i.al):(i.s||i.n?' · '+esc(i.s||i.n):''))+'</span></span><span>'+eur(i.a)+'</span></div>'}).join('')+'</div>';
+ return h}
 function seg(){return '<div class="seg"><button data-vm="m"'+(vm==='m'?' class="on"':'')+'>Mese</button><button data-vm="y"'+(vm==='y'?' class="on"':'')+'>Anno</button></div>'}
 function renderAnno(){
  var its=db.items.filter(function(i){return i.d.indexOf(cy)===0}),sp=split(its),tot=sum(sp.s),en=sum(sp.e),ct=catTotals(sp.s),h=seg(),ms=[],mx=1;
  for(var k=1;k<=12;k++){var v=sum(split(monthItems(cy+'-'+String(k).padStart(2,'0'))).s);ms.push(v);if(v>mx)mx=v}
  h+='<div class="nav"><button class="ib" data-y="-1">‹</button><b>'+cy+'</b><button class="ib" data-y="1">›</button></div>';
  h+='<div class="card"><div class="mu">Totale speso nell\u2019anno</div><div class="big">'+eur(tot)+'</div><div class="row" style="margin-top:8px"><span class="mu">Entrate</span><span class="in">+ '+eur(en)+'</span></div><div class="row"><span class="mu">Saldo (entrate − spese)</span><b'+(en>=tot?' class="in"':' style="color:var(--rd)"')+'>'+(en>=tot?'+ ':'− ')+eur(Math.abs(en-tot))+'</b></div></div>';
- h+='<div class="card" style="padding-bottom:0;border:0;margin-bottom:20px"><button class="btn" id="pdfy" style="margin-top:0">Genera PDF dell\u2019anno</button></div><div class="card"><h2>Mese per mese</h2>'+ms.map(function(v,i){return'<div style="margin-bottom:14px"><div class="row tap" style="border:0;padding:0" data-gm="'+i+'"><span>'+MESI[i]+'</span><span>'+eur(v)+'</span></div><div class="bar"><i style="width:'+v/mx*100+'%"></i></div></div>'}).join('')+'</div>';
+ h+='<div class="card" style="padding-bottom:0;border:0;margin-bottom:20px"><button class="btn" id="pdfy" style="margin-top:0">Genera PDF dell\u2019anno</button></div>';h+=dtCards(its);h+='<div class="card"><h2>Mese per mese</h2>'+ms.map(function(v,i){return'<div style="margin-bottom:14px"><div class="row tap" style="border:0;padding:0" data-gm="'+i+'"><span>'+MESI[i]+'</span><span>'+eur(v)+'</span></div><div class="bar"><i style="width:'+v/mx*100+'%"></i></div></div>'}).join('')+'</div>';
  h+='<div class="card"><h2>Spese per categoria</h2>'+(ct.map(function(x){return'<div style="margin-bottom:16px"><div class="row" style="border:0;padding:0"><span>'+dot(x[0])+esc(x[0])+'</span><span>'+eur(x[1])+' <span class="mu">'+Math.round(x[1]/tot*100)+'%</span></span></div><div class="bar"><i style="width:'+x[1]/ct[0][1]*100+'%;background:'+(cc(x[0])||'var(--tx)')+'"></i></div></div>'}).join('')||'<div class="mu">Nessuna spesa in questo anno.</div>')+'</div>';
  $('#v-mese').innerHTML=h}
 function gv(i){var e=$('#'+i);return e?e.value:''}
 function cap(){if($('#bb'))ui.bud=$('#bb').value}
-function fillSF(){var h='';if(gv('t')!=='e'){var ss=db.sub[gv('c')]||[];if(ss.length)h='<label>Sotto-voce</label><select id="s"><option value="">—</option>'+ss.map(function(s){return'<option>'+esc(s)+'</option>'}).join('')+'</select>'}$('#sf').innerHTML=h;fillF()}
+function fillSF(){var h='';if(gv('t')!=='e'){var ss=db.sub[gv('c')]||[];if(ss.length)h='<label>Sotto-voce</label><select id="s"><option value="">—</option>'+ss.map(function(s){return'<option>'+esc(s)+'</option>'}).join('')+'</select>'}$('#sf').innerHTML=h;fillDT();fillF()}
+function isDT(c){return c==='Salute'||c==='Bus'||c==='Casa'||c==='Bambini'}
+function pn(v){return parseFloat(String(v==null?'':v).replace(',','.'))||0}
+function syncCasa(){var A=$('#a');if(!A)return;var t=Math.round((pn(ui.cp)+pn(ui.it))*100)/100,ip=pn(ui.it);A.value=t>0?t.toFixed(2).replace('.',','):'';var P=$('#dtp');if(P)P.textContent=(ip>0&&ui.q)?'Tua quota di interessi: '+eur(ip*ui.q/100)+' · il capitale non si detrae.':'Il capitale non si detrae: conta solo la quota interessi.'}
+function fillDT(){var h='',c=gv('c'),ca=c==='Casa',ba=c==='Bambini',on=gv('t')!=='e'&&isDT(c);
+ if(on){h='<label>'+(ca?'Rata del mutuo detraibile nel 730?':ba?'Spesa scolastica detraibile nel 730?':c==='Bus'?'Abbonamento detraibile nel 730?':'Detraibile nel 730?')+'</label><div class="seg" style="margin:10px 0 0"><button data-dtf="0"'+(!ui.dt?' class="on"':'')+'>No</button><button data-dtf="1"'+(ui.dt?' class="on"':'')+'>Sì, 19%</button></div>';
+  if(ca&&ui.dt){h+='<label>Intestazione del mutuo</label><div class="seg" style="margin:10px 0 0"><button data-dtq="100"'+(ui.q===100?' class="on"':'')+'>100% solo io</button><button data-dtq="50"'+(ui.q===50?' class="on"':'')+'>50% cointestato</button></div><label>Quota capitale della rata (€)</label><input id="cp" inputmode="decimal" placeholder="0,00" value="'+esc(ui.cp)+'"><label>Quota interessi della rata (€)</label><input id="it" inputmode="decimal" placeholder="0,00" value="'+esc(ui.it)+'"><div class="mu" id="dtp" style="margin-top:8px"></div><div class="mu" style="margin-top:8px">Prendi capitale e interessi dal piano di ammortamento o dalla banca, per l’intera rata (non solo la tua metà). L’importo della spesa si calcola da solo.</div>'}
+  else if(ba&&ui.dt){if(!ui.al)ui.al=db.lastAl||'';var nms=[];db.items.forEach(function(i){if(i.al&&nms.indexOf(i.al)<0)nms.push(i.al)});h+='<label>Alunno</label><input id="al" list="als" placeholder="es. Adam" value="'+esc(ui.al)+'"><datalist id="als">'+nms.map(function(n){return'<option value="'+esc(n)+'">'}).join('')+'</datalist><div class="mu" style="margin-top:8px">Mensa e altre spese scolastiche (infanzia, primo e secondo ciclo), pagate con metodo tracciabile. Limite 1.000 € l’anno per ogni alunno, in totale per tutte le sue spese scolastiche.</div>'}
+  else h+='<div class="mu" style="margin-top:8px">'+(ca?'Se non è la rata di un mutuo per la prima casa, lascia No e inserisci solo l’importo.':ba?'Mensa e altre spese scolastiche: se è detraibile, ti chiedo il nome dell’alunno.':c==='Bus'?'Abbonamenti al trasporto pubblico (anche Autolinee Toscane), pagati con metodo tracciabile. Limite 250 € l’anno in totale.':'Conserva scontrino parlante o fattura. Il 19% si calcola sul totale annuo oltre 129,11 €.')+'</div>'}
+ $('#dtf').innerHTML=h;var A=$('#a');if(A){var lk=on&&ca&&ui.dt;A.readOnly=lk;if(lk)syncCasa()}}
 function fillF(){var h='',c=gv('c'),s=gv('s');if(gv('t')!=='e'){var fs=db.forn.filter(function(f){return f.c===c&&(!s||!f.s||f.s===s)});
  h=fs.length?'<label>Fornitore · tipologia di merce</label><select id="f"><option value="">—</option>'+fs.map(function(f){return'<option value="'+f.id+'">'+esc(f.n)+(f.m?' · '+esc(f.m):'')+'</option>'}).join('')+'</select>':'<div class="mu" style="margin-top:18px">Nessun fornitore per questa categoria: aggiungilo da Voci.</div>'}
  $('#ff').innerHTML=h}
@@ -141,7 +180,7 @@ function subForn(n){var fl=db.forn.filter(function(f){return f.c===n});
  return '<div class="card"><h2>Sotto-voci</h2>'+(db.sub[n]||[]).map(function(s,i){return'<div class="row"><span>'+esc(s)+'</span><button class="x" data-ds="'+i+'">✕</button></div>'}).join('')+'<label>Nuova sotto-voce</label><input id="ns" placeholder="es. Gas"><button class="btn s" id="as">Aggiungi sotto-voce</button></div><div class="card"><h2>Fornitori</h2>'+(fl.length?fl.map(function(f){return'<div class="row tap" data-fe="'+f.id+'"><span style="display:flex;align-items:center">'+(f.l?'<img class="lg" src="'+f.l+'">':'')+'<span>'+esc(f.n)+'<div class="mu">'+esc([f.m,f.s].filter(Boolean).join(' · '))+(f.k?'<br>Contratto '+esc(f.k):'')+(f.e?'<br>'+ex(f.e):'')+'</div></span></span></div>'}).join(''):'<div class="mu">Nessun fornitore.</div>')+'<button class="btn s" id="af">Aggiungi fornitore</button></div>'}
 function catOpts(t){if(t==='e')return INC.map(function(c){return'<option>'+c+'</option>'}).join('');var o='';for(var g in G){o+='<optgroup label="'+g+'">'+G[g].map(function(c){return'<option>'+c+'</option>'}).join('')+'</optgroup>'}return o}
 function renderAdd(){
- $('#v-add').innerHTML='<div class="card"><h2>Nuovo movimento</h2><label>Tipo</label><select id="t"><option value="s">Spesa</option><option value="e">Entrata</option></select><label>Importo (€)</label><input id="a" inputmode="decimal" placeholder="0,00"><label>Categoria</label><select id="c">'+catOpts('s')+'</select><div id="sf"></div><div id="ff"></div><label>Data</label><input id="d" type="date" value="'+today()+'"><label>Nota (facoltativa)</label><input id="n" placeholder="es. Esselunga"><button class="btn" id="sv">Salva</button></div>';
+ $('#v-add').innerHTML='<div class="card"><h2>Nuovo movimento</h2><label>Tipo</label><select id="t"><option value="s">Spesa</option><option value="e">Entrata</option></select><label>Importo (€)</label><input id="a" inputmode="decimal" placeholder="0,00"><label>Categoria</label><select id="c">'+catOpts('s')+'</select><div id="sf"></div><div id="dtf"></div><div id="ff"></div><label>Data</label><input id="d" type="date" value="'+today()+'"><label>Nota (facoltativa)</label><input id="n" placeholder="es. Esselunga"><button class="btn" id="sv">Salva</button></div>';
 }
 function spentBy(n){return sum(monthItems(cur).filter(function(i){return i.t!=='e'&&i.c===n}))}
 function renderVoci(){var h='';
@@ -190,8 +229,9 @@ function makePDF(k,its){
  T('Spese per categoria',M,13,1);y-=20;
  ct.forEach(function(x){need(20);var p=x[1]/tot,bg=cb(x[0]);T(x[0]+(bg?'  ·  budget '+Math.round(x[1]/bg*100)+'%':''),M,10,0);cs.push(rgbOf(cc(x[0]))+' rg 250 '+(y-2)+' '+(p*130).toFixed(1)+' 8 re f 0 g');T(Math.round(p*100)+'%',410,10,0,1);T(eur(x[1]),W-M,10,0,1);y-=16});
  if(ce.length){y-=14;need(40);T('Entrate per categoria',M,13,1);y-=20;ce.forEach(function(x){need(20);T(x[0],M,10,0);T('+ '+eur(x[1]),W-M,10,0,1);y-=16})}
+ if(k.length===4){var dc=dtCalc(its),du=dtBus(its),dm=dtCasa(its),ds=dtScuola(its);y-=14;need(320+ds.g.length*56);T('Detrazioni 730',M,13,1);y-=20;T('Spese sanitarie · detraibili ('+dc.l.length+')',M,10,0);T(eur(dc.tot),W-M,10,0,1);y-=16;T('Franchigia',M,10,0);T('- '+eur(FR),W-M,10,0,1);y-=16;T('Base detraibile',M,10,0);T(eur(dc.base),W-M,10,0,1);y-=16;T('Rimborso atteso sanitarie (19%)',M,10,1);T(eur(dc.det),W-M,10,1,1);y-=24;T('Abbonamenti trasporto pubblico · detraibili ('+du.l.length+')',M,10,0);T(eur(du.tot),W-M,10,0,1);y-=16;T('Limite annuo',M,10,0);T(eur(250),W-M,10,0,1);y-=16;T('Rimborso atteso trasporti (19%)',M,10,1);T(eur(du.det),W-M,10,1,1);y-=24;T('Mutuo prima casa · interessi pagati ('+dm.l.length+' rate)',M,10,0);T(eur(dm.ip),W-M,10,0,1);y-=16;T('Tua quota ('+dm.q+'%)',M,10,0);T(eur(dm.share),W-M,10,0,1);y-=16;T('Limite annuo',M,10,0);T(eur(dm.limit),W-M,10,0,1);y-=16;T('Rimborso atteso mutuo (19%)',M,10,1);T(eur(dm.det),W-M,10,1,1);y-=24;ds.g.forEach(function(g){T('Scuola · '+g.n+' · detraibili ('+g.k+')',M,10,0);T(eur(g.tot),W-M,10,0,1);y-=16;T('Limite annuo per alunno',M,10,0);T(eur(1000),W-M,10,0,1);y-=16;T('Rimborso atteso scuola '+g.n+' (19%)',M,10,1);T(eur(g.det),W-M,10,1,1);y-=24});T('Totale rimborso atteso',M,11,1);T(eur(dc.det+du.det+dm.det+ds.det),W-M,11,1,1);y-=18;T('Da indicare nel quadro E del 730/'+(+k+1),M,9,0);y-=14}
  y-=14;need(40);T('Elenco movimenti',M,13,1);y-=20;
- its.slice().sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}).forEach(function(i){need(20);T(i.d.slice(8)+'/'+i.d.slice(5,7),M,9,0);T(i.c,M+45,9,0);T(((i.fn?i.fn+' · ':'')+(i.n||'')).slice(0,38),M+160,9,0);T((i.t==='e'?'+ ':'')+eur(i.a),W-M,9,0,1);y-=14});
+ its.slice().sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}).forEach(function(i){need(20);T(i.d.slice(8)+'/'+i.d.slice(5,7),M,9,0);T(i.c+(i.dt?' (detr.)':''),M+45,9,0);T(((i.fn?i.fn+' · ':'')+(i.n||'')).slice(0,38),M+160,9,0);T((i.t==='e'?'+ ':'')+eur(i.a),W-M,9,0,1);y-=14});
  var n=pages.length;pages.forEach(function(p,i){p.push('BT /F1 8 Tf '+(W/2-28)+' 24 Td (Pagina '+(i+1)+' di '+n+') Tj ET')});
  var o=[];o[1]='<< /Type /Catalog /Pages 2 0 R >>';
  o[2]='<< /Type /Pages /Kids ['+pages.map(function(_,i){return(5+i*2)+' 0 R'}).join(' ')+'] /Count '+n+' >>';
@@ -205,8 +245,11 @@ function makePDF(k,its){
 }
 
 document.addEventListener('click',function(e){
- var t=e.target.closest('[data-t],[data-m],[data-del],[data-cat],[data-sw],[data-vm],[data-y],[data-gm],[data-fe],button')||e.target,d=t.dataset||{};
+ var t=e.target.closest('[data-t],[data-m],[data-del],[data-cat],[data-sw],[data-vm],[data-y],[data-gm],[data-fe],[data-dt],button')||e.target,d=t.dataset||{};
  if(d.t)return tab(d.t);
+ if(d.dtf!==undefined){ui.dt=d.dtf==='1';return fillDT()}
+ if(d.dtq!==undefined){ui.q=+d.dtq;return fillDT()}
+ if(d.dt){var it0=db.items.filter(function(i){return i.id==d.dt})[0];if(it0&&it0.c==='Casa'&&!it0.dt&&!(it0.ip>0))return toast('Per le rate del mutuo inserisci capitale e interessi da + Spesa');if(it0&&it0.c==='Bambini'&&!it0.dt){var nm0=prompt('Nome dell’alunno?',db.lastAl||'');if(!nm0||!nm0.trim())return;it0.al=nm0.trim();db.lastAl=it0.al}if(it0)it0.dt=it0.dt?0:1;save();renderMese();return toast('Aggiornato ✓')}
  if(t.id==='mn'){document.body.classList.add('mo');return}
  if(t.id==='bk'){document.body.classList.remove('mo');return}
  if(d.vm){vm=d.vm;return renderMese()}
@@ -228,13 +271,14 @@ document.addEventListener('click',function(e){
  if(d.del){if(confirm('Eliminare questo movimento?')){db.items=db.items.filter(function(i){return i.id!=d.del});save();renderMese()}return}
  if(t.id==='pdf'){var its=monthItems(cur);if(!its.length)return toast('Nessun movimento da stampare');dl('Spese_'+cur+'.pdf','application/pdf',makePDF(cur,its))}
  if(t.id==='pdfy'){var ia=db.items.filter(function(i){return i.d.indexOf(cy)===0});if(!ia.length)return toast('Nessun movimento da stampare');dl('Spese_'+cy+'.pdf','application/pdf',makePDF(cy,ia))}
- if(t.id==='sv'){var a=parseFloat($('#a').value.replace(',','.')),dt=$('#d').value;if(!(a>0))return toast('Inserisci un importo valido');if(!dt)return toast('Scegli la data');
-  db.items.push({id:Date.now(),t:$('#t').value==='e'?'e':'s',d:dt,c:$('#c').value,a:Math.round(a*100)/100,n:$('#n').value.trim(),s:gv('s'),f:gv('f'),fn:fnm()});save();$('#a').value='';fillSF();$('#n').value='';cur=dt.slice(0,7);toast('Salvata ✓')}
+ if(t.id==='sv'){if(gv('t')!=='e'&&gv('c')==='Bambini'&&ui.dt&&!ui.al.trim())return toast('Scrivi il nome dell’alunno');if(gv('t')!=='e'&&gv('c')==='Casa'&&ui.dt){if(!ui.q)return toast('Scegli l’intestazione del mutuo');if(!(pn(ui.it)>0))return toast('Inserisci gli interessi della rata')}var a=parseFloat($('#a').value.replace(',','.')),dt=$('#d').value;if(!(a>0))return toast('Inserisci un importo valido');if(!dt)return toast('Scegli la data');
+  db.items.push({id:Date.now(),t:$('#t').value==='e'?'e':'s',d:dt,c:$('#c').value,a:Math.round(a*100)/100,n:$('#n').value.trim(),s:gv('s'),f:gv('f'),fn:fnm(),dt:(gv('t')!=='e'&&isDT(gv('c'))&&ui.dt)?1:0});var li=db.items[db.items.length-1];if(li.dt&&li.c==='Casa'){li.q=ui.q;li.cp=Math.round(pn(ui.cp)*100)/100;li.ip=Math.round(pn(ui.it)*100)/100}if(li.dt&&li.c==='Bambini'){li.al=ui.al.trim();db.lastAl=li.al}save();$('#a').value='';ui.dt=false;ui.q=0;ui.cp='';ui.it='';fillSF();$('#n').value='';cur=dt.slice(0,7);toast('Salvata ✓')}
  if(t.id==='ex'){var s=JSON.stringify(db),b=new Uint8Array(new TextEncoder().encode(s));dl('backup_spese_'+today()+'.json','application/json',b)}
  if(t.id==='im')$('#fi').click();
  if(t.id==='sd'){var base=Date.now();SEED.forEach(function(r,i){db.items.push({id:base+i,d:r[0],c:r[1],a:r[2],n:'da Excel'})});db.seeded=true;save();renderDati();toast('Storico importato ('+SEED.length+' voci)')}
  if(t.id==='rs'&&confirm('Cancellare TUTTE le spese? Non si può annullare.')){db={items:[],seeded:false,cat:{}};fix();save();renderDati()}
 });
+document.addEventListener('input',function(e){if(e.target.id==='al')ui.al=e.target.value;if(e.target.id==='cp'||e.target.id==='it'){ui[e.target.id]=e.target.value;syncCasa()}});
 document.addEventListener('change',function(e){
  if(e.target.id==='t'){$('#c').innerHTML=catOpts(e.target.value);fillSF();return}
  if(e.target.id==='c')return fillSF();
