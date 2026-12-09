@@ -73,7 +73,7 @@ var INC=['Assegno Unico','Deposito','Extra','Rimborso','Salario','Risparmi'];
 var SEED=[];
 var $=function(s){return document.querySelector(s)};
 var db={items:[],seeded:false,cat:{}};
-var ui={cat:null,pick:'',bud:'',fo:null,q:0,cp:'',it:'',al:'',ct:'',co:null};
+var ui={cat:null,pick:'',bud:'',fo:null,q:0,cp:'',it:'',al:'',ct:'',co:null,xc:{}};
 var PAL=['#e5484d','#f76b15','#e5a50a','#46a758','#12a594','#0091ff','#3e63dd','#8e4ec6','#d6409f','#7c7c78','#a18072','#111111'];
 try{var r=localStorage.getItem('spese_v1');if(r)db=JSON.parse(r)}catch(e){}
 function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[];db.contr=db.contr||[]}
@@ -113,14 +113,19 @@ function renderMese(){
   if(tb)h+='<div class="mu" style="margin:-6px 0 18px">Budget totale '+eur(tb)+' · speso '+eur(ts)+' ('+Math.round(ts/tb*100)+'%) · residuo '+eur(tb-ts)+'</div>';
   var mxv=Math.max.apply(null,list.map(function(x){return x[1]}))||1;
   list.forEach(function(x){var n=x[0],sp=x[1],b=cb(n),c=cc(n)||'var(--tx)',p=b?sp/b:0,w=b?Math.min(100,p*100):sp/mxv*100,col=p>=1?'var(--rd)':c;
-   h+='<div style="margin-bottom:16px"><div class="row" style="border:0;padding:0"><span>'+dot(n)+esc(n)+'</span><span>'+eur(sp)+(!b&&tot>0?' <span class="mu">'+Math.round(sp/tot*100)+'%</span>':'')+'</span></div><div class="bar"><i style="width:'+w+'%;background:'+col+'"></i></div>';
+   h+='<div style="margin-bottom:16px"><div data-xc="'+esc(n)+'" style="cursor:pointer;padding:4px 0"><div class="row" style="border:0;padding:0"><span>'+dot(n)+esc(n)+' <span class="mu" style="display:inline-block;font-size:14px;transform:rotate('+(ui.xc[n]?90:0)+'deg)">›</span></span><span>'+eur(sp)+(!b&&tot>0?' <span class="mu">'+Math.round(sp/tot*100)+'%</span>':'')+'</span></div><div class="bar"><i style="width:'+w+'%;background:'+col+'"></i></div>';
    if(b){var r=b-sp;h+='<div class="mu" style="margin-top:6px"><span class="'+(p>=1?'rdt':p>=.8?'wn':'')+'">'+Math.round(p*100)+'% del budget</span> · '+(r>=0?'residuo '+eur(r):'<span class="rdt">sforato di '+eur(-r)+'</span>')+' · budget '+eur(b)+'</div>'}
-   h+='</div>'});
+   h+='</div>'+(ui.xc[n]?xcList(its,n):'')+'</div>'});
   h+='</div>'}
  h+='<div class="card"><h2>Movimenti ('+its.length+')</h2>';
- its.forEach(function(i){h+='<div class="row"><div><div>'+dot(i.c)+esc(i.c)+(i.s?' · '+esc(i.s):'')+'</div><div class="mu">'+i.d.slice(8)+'/'+i.d.slice(5,7)+(i.fn?' · '+esc(i.fn):'')+(i.n?' · '+esc(i.n):'')+(i.ct&&coGet(i.ct)?' · '+esc(coGet(i.ct).n):'')+(i.t!=='e'&&isDT(i.c)?' · <span class="tap'+(i.dt?' in':'')+'" data-dt="'+i.id+'" style="display:inline-block;padding:4px 0">'+(i.dt?'detraibile 19%'+(i.al?' · '+esc(i.al):''):'non detraibile')+'</span>':'')+'</div></div><div style="white-space:nowrap">'+(i.t==='e'?'<span class="in">+ '+eur(i.a)+'</span>':eur(i.a))+'<button class="x" data-del="'+i.id+'">✕</button></div></div>'});
+ its.forEach(function(i){h+=mvRow(i)});
  h+='</div>';$('#v-mese').innerHTML=h;
 }
+function mvRow(i,cat){var tg=i.t!=='e'&&isDT(i.c)?'<span class="tap'+(i.dt?' in':'')+'" data-dt="'+i.id+'" style="display:inline-block;padding:4px 0">'+(i.dt?'detraibile 19%'+(i.al?' · '+esc(i.al):''):'non detraibile')+'</span>':'',ds=i.d.slice(8)+'/'+i.d.slice(5,7),ex=[];
+ if(i.fn)ex.push(esc(i.fn));if(i.n)ex.push(esc(i.n));if(i.ct&&coGet(i.ct))ex.push(esc(coGet(i.ct).n));if(tg)ex.push(tg);
+ var top=cat?ds+(i.s?' · '+esc(i.s):''):dot(i.c)+esc(i.c)+(i.s?' · '+esc(i.s):''),sub=cat?ex.join(' · '):ds+(ex.length?' · '+ex.join(' · '):'');
+ return'<div class="row"><div><div>'+top+'</div>'+(sub?'<div class="mu">'+sub+'</div>':'')+'</div><div style="white-space:nowrap">'+(i.t==='e'?'<span class="in">+ '+eur(i.a)+'</span>':eur(i.a))+'<button class="x" data-del="'+i.id+'">✕</button></div></div>'}
+function xcList(its,n){var l=its.filter(function(i){return i.t!=='e'&&i.c===n});return'<div style="margin:6px 0 2px;padding-left:14px;border-left:1px solid var(--bd)"><div class="mu" style="margin:6px 0">'+l.length+' moviment'+(l.length===1?'o':'i')+'</div>'+(l.map(function(i){return mvRow(i,1)}).join('')||'<div class="mu" style="padding:8px 0">Nessun movimento.</div>')+'</div>'}
 var FR=129.11;
 var CK={mutuo:'Mutuo',altro:'Altro contratto'};
 function r2(x){return Math.round(x*100)/100}
@@ -296,8 +301,9 @@ function makePDF(k,its){
 }
 
 document.addEventListener('click',function(e){
- var t=e.target.closest('[data-t],[data-m],[data-del],[data-cat],[data-sw],[data-vm],[data-y],[data-gm],[data-fe],[data-dt],[data-co],button')||e.target,d=t.dataset||{};
+ var t=e.target.closest('[data-t],[data-m],[data-del],[data-cat],[data-sw],[data-vm],[data-y],[data-gm],[data-fe],[data-dt],[data-co],[data-xc],button')||e.target,d=t.dataset||{};
  if(d.t)return tab(d.t);
+ if(d.xc!==undefined){ui.xc[d.xc]=!ui.xc[d.xc];return renderMese()}
  if(t.id==='co-add'){ui.co={k:'mutuo',v:'Casa',n:'',i:'',f:'',p:'',r:'',rt:'',c:'',nr:'',no:''};renderContratti();return window.scrollTo(0,0)}
  if(d.co){var x0=coGet(d.co);if(x0){ui.co={id:x0.id,k:x0.k,v:x0.v,n:x0.n,i:x0.i,f:x0.f,p:dv(x0.p),r:dv(x0.r),rt:dv(x0.rt),c:x0.c||'',nr:x0.nr||'',no:x0.no||''};renderContratti();window.scrollTo(0,0)}return}
  if(d.ck){capCo();ui.co.k=d.ck;return renderContratti()}
