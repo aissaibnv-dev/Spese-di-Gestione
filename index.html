@@ -70,7 +70,7 @@ input:focus,select:focus{border-bottom-color:var(--tx)}
 <nav id="dr"><h2>Spese</h2><button data-t="mese" class="on">Mese</button><button data-t="add">+ Spesa</button><button data-t="voci">Voci</button><button data-t="contratti">Contratti</button><button data-t="dati">Dati</button></nav>
 <script>
 var MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-var G={'Casa & utenze':['Casa','Bollette','Condominio','Accessori casa'],'Spesa & pasti':['Spesa','Ristorante','Caffè','Alcol e tabacco'],'Famiglia':['Bambini','Hanan','Salute'],'Trasporti':['Auto','Benzina','Bus'],'Tempo libero':['Vacanze','Istruzione','Divertimento','Vestiti'],'Lavoro & varie':['Lavoro','Multe','Beneficenza','Spreco'],'Finanze':['Investimenti','Debiti','Imprevisti','Tasse']};
+var G={'Casa & utenze':['Casa','Bollette','Condominio','Accessori casa'],'Spesa & pasti':['Spesa','Ristorante','Caffè','Alcol e tabacco'],'Famiglia':['Bambini','Hanan','Salute','Cura personale'],'Trasporti':['Auto','Benzina','Bus'],'Tempo libero':['Vacanze','Istruzione','Divertimento','Vestiti'],'Lavoro & varie':['Lavoro','Multe','Beneficenza','Spreco'],'Finanze':['Investimenti','Debiti','Imprevisti','Tasse']};
 var INC=['Assegno Unico','Deposito','Extra','Rimborso','Salario','Risparmi'];
 var SEED=[];
 var $=function(s){return document.querySelector(s)};
@@ -78,7 +78,7 @@ var db={items:[],seeded:false,cat:{}};
 var ui={cat:null,pick:'',bud:'',fo:null,q:0,cp:'',it:'',al:'',ct:'',co:null,xc:{},sc:null};
 var PAL=['#e5484d','#f76b15','#e5a50a','#46a758','#12a594','#0091ff','#3e63dd','#8e4ec6','#d6409f','#7c7c78','#a18072','#111111'];
 try{var r=localStorage.getItem('spese_v1');if(r)db=JSON.parse(r)}catch(e){}
-function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[];db.contr=db.contr||[];db.sfide=db.sfide||[]}
+function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[];db.contr=db.contr||[];db.sfide=db.sfide||[];if(!db.cpOk){db.sub['Cura personale']=db.sub['Cura personale']||['Parrucchiere'];db.cpOk=1}}
 fix();
 function save(){try{localStorage.setItem('spese_v1',JSON.stringify(db))}catch(e){toast('Salvataggio non riuscito: fai un backup dei dati')}}
 function toast(t){var e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(function(){e.className=''},2400)}
