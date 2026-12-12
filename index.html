@@ -63,11 +63,12 @@ input:focus,select:focus{border-bottom-color:var(--tx)}
 <div id="v-add" class="hid"></div>
 <div id="v-voci" class="hid"></div>
 <div id="v-contratti" class="hid"></div>
+<div id="v-creditori" class="hid"></div>
 <div id="v-dati" class="hid"></div>
 <div id="toast"></div>
 <div class="top"><button class="ib" id="mn" aria-label="Menu" style="color:var(--tx);margin:0 4px 0 -8px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><b id="tt">Mese</b></div>
 <div id="bk"></div>
-<nav id="dr"><h2>Spese</h2><button data-t="mese" class="on">Mese</button><button data-t="add">+ Spesa</button><button data-t="voci">Voci</button><button data-t="contratti">Contratti</button><button data-t="dati">Dati</button></nav>
+<nav id="dr"><h2>Spese</h2><button data-t="mese" class="on">Mese</button><button data-t="add">+ Spesa</button><button data-t="voci">Voci</button><button data-t="contratti">Contratti</button><button data-t="creditori">Creditori</button><button data-t="dati">Dati</button></nav>
 <script>
 var MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 var G={'Casa & utenze':['Casa','Bollette','Condominio','Accessori casa'],'Spesa & pasti':['Spesa','Ristorante','Caffè','Alcol e tabacco'],'Famiglia':['Famiglia','Salute','Cura personale'],'Trasporti':['Auto','Benzina','Bus'],'Tempo libero':['Vacanze','Istruzione','Divertimento','Vestiti'],'Lavoro & varie':['Lavoro','Multe','Beneficenza','Spreco'],'Finanze':['Investimenti','Debiti','Imprevisti','Tasse']};
@@ -75,10 +76,10 @@ var INC=['Assegno Unico','Deposito','Altre entrate','Salario','Risparmi'];
 var SEED=[];
 var $=function(s){return document.querySelector(s)};
 var db={items:[],seeded:false,cat:{}};
-var ui={cat:null,pick:'',bud:'',fo:null,q:0,cp:'',it:'',al:'',ct:'',co:null,xc:{},sc:null};
+var ui={cat:null,pick:'',bud:'',fo:null,q:0,cp:'',it:'',al:'',ct:'',co:null,xc:{},sc:null,cd:null,cn:null,cm:{k:'p'}};
 var PAL=['#e5484d','#f76b15','#e5a50a','#46a758','#12a594','#0091ff','#3e63dd','#8e4ec6','#d6409f','#7c7c78','#a18072','#111111'];
 try{var r=localStorage.getItem('spese_v1');if(r)db=JSON.parse(r)}catch(e){}
-function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[];db.contr=db.contr||[];db.sfide=db.sfide||[];if(!db.cpOk){db.sub['Cura personale']=db.sub['Cura personale']||['Parrucchiere'];db.cpOk=1}mig()}
+function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[];db.contr=db.contr||[];db.sfide=db.sfide||[];db.cred=db.cred||[];if(!db.cpOk){db.sub['Cura personale']=db.sub['Cura personale']||['Parrucchiere'];db.cpOk=1}mig()}
 function mig(){var M={Hanan:'Famiglia',Bambini:'Famiglia',Extra:'Altre entrate',Rimborso:'Altre entrate'},first=!db.mgOk;
  db.items.forEach(function(i){var m=M[i.c];if(m){if(!i.s)i.s=i.c;i.c=m}});
  db.forn.forEach(function(f){if(M[f.c])f.c=M[f.c]});
@@ -177,6 +178,42 @@ function renderSfEditor(){var c=ui.sc,al=c.t==='all',h='<div class="card"><h2>'+
  else{var cats=[];for(var g in G)cats=cats.concat(G[g]);h+='<label>Voci che non contano (spese fisse)</label><div style="margin-top:10px">'+cats.map(function(x){return'<button class="chip'+(c.ex.indexOf(x)>=0?' on':'')+'" data-sxc="'+esc(x)+'">'+esc(x)+'</button>'}).join('')+'</div>'}
  h+='<label>Spesa massima al giorno (€)</label><input id="sf-l" inputmode="decimal" placeholder="vuoto = nessuna spesa" value="'+esc(c.lim)+'"><label>Giorni</label><div style="margin-top:10px">'+[1,2,3,4,5,6,7].map(function(n){return'<button class="chip'+(c.dd.indexOf(n)>=0?' on':'')+'" data-wd="'+n+'">'+GG[n]+'</button>'}).join('')+'<button class="chip'+(c.dd.length===7?' on':'')+'" data-wd="0">Tutti</button></div><label>Dal</label><input id="sf-d" type="date" value="'+esc(c.st)+'"><div class="mu" style="margin-top:10px">Prima della data di inizio i giorni non vengono giudicati.</div><button class="btn" id="sf-save">Salva sfida</button><button class="btn s" id="sf-ics">Aggiungi al calendario del telefono</button>'+(c.id?'<button class="btn d" id="sf-del">Elimina sfida</button>':'')+'<button class="btn s" id="sf-cancel">Annulla</button></div>';
  $('#v-dati').innerHTML=h}
+
+function crGet(id){return db.cred.filter(function(c){return c.id==id})[0]}
+function crCalc(c){var p=0,r=0;(c.mv||[]).forEach(function(m){if(m.k==='r')r+=m.a;else p+=m.a});p=r2(p);r=r2(r);return{p:p,r:r,res:r2(p-r)}}
+function capCr(){if(!ui.cn)return;var m={n:'cr-n',tel:'cr-tel',sc:'cr-sc',no:'cr-no',a:'cr-a',d:'cr-d'};for(var k in m){var e=$('#'+m[k]);if(e)ui.cn[k]=e.value}}
+function capCm(){var m={a:'cm-a',d:'cm-d',n:'cm-n'};for(var k in m){var e=$('#'+m[k]);if(e)ui.cm[k]=e.value}}
+function saveCr(){capCr();var c=ui.cn;if(!c.n.trim())return toast('Scrivi il nome della persona o società');
+ if(c.id){var x=crGet(c.id);x.n=c.n.trim();x.t=c.t;x.tel=c.tel.trim();x.sc=c.sc;x.no=c.no.trim()}
+ else{var a=pn(c.a),o={id:Date.now(),n:c.n.trim(),t:c.t,tel:c.tel.trim(),sc:c.sc,no:c.no.trim(),mv:[]};if(a>0)o.mv.push({id:Date.now()+1,k:'p',d:c.d||today(),a:r2(a),n:''});db.cred.push(o);ui.cd=o.id}
+ save();ui.cn=null;renderCred();toast('Creditore salvato ✓')}
+function saveCm(){capCm();var c=crGet(ui.cd),m=ui.cm,a=pn(m.a);if(!(a>0))return toast('Inserisci l’importo');
+ var r=crCalc(c);if(m.k==='r'&&a>r.res+0.005)return toast('Supera il residuo ('+eur(r.res)+')');
+ c.mv.push({id:Date.now(),k:m.k,d:m.d||today(),a:r2(a),n:(m.n||'').trim()});save();var k=m.k;ui.cm={k:k};renderCred();toast(k==='r'?'Restituzione registrata ✓':'Prestito registrato ✓')}
+function crDue(e){if(!e)return'';var dd=Math.round((new Date(e)-new Date(today()))/864e5),c=dd<0?'rdt':dd<=30?'wn':'';return'<span class="'+c+'">da restituire entro '+fdt(e)+(dd<0?' (scaduto)':dd<=30?' ('+dd+' gg)':'')+'</span>'}
+function renderCred(){var h='';
+ if(ui.cn){var c=ui.cn,pe=c.t==='p',nw=!c.id;
+  h='<div class="card"><h2>'+(nw?'Nuovo creditore':'Modifica dati')+'</h2><div class="seg" style="margin:10px 0 0"><button data-crt="p"'+(pe?' class="on"':'')+'>Persona</button><button data-crt="s"'+(!pe?' class="on"':'')+'>Società</button></div>'
+  +'<label>Nome</label><input id="cr-n" placeholder="'+(pe?'es. Mario Rossi':'es. Rossi Srl')+'" value="'+esc(c.n)+'">'
+  +'<label>Telefono (facoltativo)</label><input id="cr-tel" inputmode="tel" value="'+esc(c.tel)+'">';
+  if(nw)h+='<label>Importo prestato (€)</label><input id="cr-a" inputmode="decimal" placeholder="0,00" value="'+esc(c.a)+'"><label>Data del prestito</label><input id="cr-d" type="date" value="'+esc(c.d)+'">';
+  h+='<label>Da restituire entro (facoltativo)</label><input id="cr-sc" type="date" value="'+esc(c.sc)+'"><label>Note</label><input id="cr-no" placeholder="es. accordo a rate" value="'+esc(c.no)+'"><button class="btn" id="cr-save">Salva</button><button class="btn s" id="cr-cancel">Annulla</button></div>';
+  $('#v-creditori').innerHTML=h;return}
+ if(ui.cd&&crGet(ui.cd)){var c=crGet(ui.cd),k=crCalc(c),m=ui.cm,rr=m.k==='r';
+  h='<button class="btn s" id="cr-back" style="margin-top:0">‹ Tutti i creditori</button><div class="card"><h2>'+esc(c.n)+'</h2><div class="mu">'+(c.t==='s'?'Società':'Persona')+(c.tel?' · '+esc(c.tel):'')+'</div><div class="mu" style="margin-top:14px">Residuo da riavere</div><div class="big">'+eur(k.res)+'</div>'
+  +rw('Prestato',eur(k.p))+rw('Restituito',eur(k.r))+(k.res>0&&c.sc?'<div class="mu" style="margin-top:12px">'+crDue(c.sc)+'</div>':'')+(k.res<=0&&k.p>0?'<div class="mu" style="margin-top:12px;color:var(--gr)">✓ Saldato</div>':'')+(c.no?nt(esc(c.no)):'')+'</div>';
+  h+='<div class="card"><h2>Nuovo movimento</h2><div class="seg" style="margin:10px 0 0"><button data-cmk="p"'+(!rr?' class="on"':'')+'>Ho prestato</button><button data-cmk="r"'+(rr?' class="on"':'')+'>Mi ha restituito</button></div><label>Importo (€)</label><input id="cm-a" inputmode="decimal" placeholder="0,00" value="'+esc(m.a||'')+'"><label>Data</label><input id="cm-d" type="date" value="'+esc(m.d||today())+'"><label>Nota (facoltativa)</label><input id="cm-n" value="'+esc(m.n||'')+'"><button class="btn" id="cm-save">'+(rr?'Registra restituzione':'Registra prestito')+'</button></div>';
+  var mv=(c.mv||[]).slice().sort(function(a,b){return b.d.localeCompare(a.d)||b.id-a.id});
+  h+='<div class="card"><h2>Movimenti ('+mv.length+')</h2>'+(mv.length?mv.map(function(x){return'<div class="row"><div><div>'+(x.k==='r'?'Restituzione':'Prestito')+'</div><div class="mu">'+fdt(x.d)+(x.n?' · '+esc(x.n):'')+'</div></div><div style="white-space:nowrap"><span class="'+(x.k==='r'?'in':'')+'">'+(x.k==='r'?'− ':'+ ')+eur(x.a)+'</span><button class="x" data-cdm="'+x.id+'">✕</button></div></div>'}).join(''):'<div class="mu">Nessun movimento.</div>')+'</div>';
+  h+='<button class="btn s" id="cr-edit">Modifica dati</button><button class="btn d" id="cr-del">Elimina creditore</button>';
+  $('#v-creditori').innerHTML=h;return}
+ ui.cd=null;
+ var tot=0,open=0;db.cred.forEach(function(c){var r=crCalc(c).res;if(r>0){tot+=r;open++}});
+ h='<div class="mu" style="margin-bottom:22px">Persone o società a cui hai prestato soldi. I movimenti restano qui e non entrano nelle spese del mese.</div><div class="card"><div class="mu">Da riavere in totale</div><div class="big">'+eur(r2(tot))+'</div><div class="mu">'+open+(open===1?' creditore con un residuo':' creditori con un residuo')+'</div></div>';
+ if(db.cred.length){var L=db.cred.slice().sort(function(a,b){var ra=crCalc(a).res>0,rb=crCalc(b).res>0;return ra===rb?(a.sc||'9999').localeCompare(b.sc||'9999')||a.n.localeCompare(b.n):(ra?-1:1)});
+  h+='<div class="card"><h2>Creditori ('+db.cred.length+')</h2>'+L.map(function(c){var k=crCalc(c);return'<div class="row tap" data-cr="'+c.id+'"><span>'+esc(c.n)+'<div class="mu">'+(c.t==='s'?'Società':'Persona')+' · prestato '+eur(k.p)+' · restituito '+eur(k.r)+(k.res>0&&c.sc?'<br>'+crDue(c.sc):'')+'</div></span><span style="font-weight:600'+(k.res<=0?';color:var(--gr)':'')+'">'+(k.res>0?eur(k.res):'saldato ✓')+'</span></div>'}).join('')+'</div>'}
+ h+='<button class="btn" id="cr-add">Aggiungi creditore</button>';
+ $('#v-creditori').innerHTML=h}
 var FR=129.11;
 var CK={mutuo:'Mutuo',altro:'Altro contratto'};
 function r2(x){return Math.round(x*100)/100}
@@ -196,14 +233,14 @@ function autoCasa(force){if(!(gv('t')!=='e'&&gv('c')==='Casa'&&ui.dt))return;var
  if(!r){P.textContent='La data è fuori dalla durata del contratto ('+fdt(c.i)+' → '+fdt(c.f)+'): inserisci capitale e interessi a mano.';return}
  if(force||!(ui.cp||ui.it)){ui.cp=r.cp.toFixed(2).replace('.',',');ui.it=r.ip.toFixed(2).replace('.',',');var a=$('#cp'),b=$('#it');if(a)a.value=ui.cp;if(b)b.value=ui.it;syncCasa()}
  P.textContent='Rata n. '+r.k+' di '+r.n+' · tasso '+fmt(c.r)+'% · debito residuo dopo la rata '+eur(r.res)+'. Valori calcolati: correggili se la banca indica importi diversi.'}
-function capCo(){if(!ui.co)return;var m={n:'co-n',v:'co-v',i:'co-i',f:'co-f',p:'co-p',r:'co-r',rt:'co-rt',c:'co-c',nr:'co-nr',no:'co-no',bk:'co-bk'};for(var k in m){var e=$('#'+m[k]);if(e)ui.co[k]=e.value}}
+function capCo(){if(!ui.co)return;var m={n:'co-n',v:'co-v',i:'co-i',f:'co-f',p:'co-p',r:'co-r',rt:'co-rt',c:'co-c',nr:'co-nr',no:'co-no'};for(var k in m){var e=$('#'+m[k]);if(e)ui.co[k]=e.value}}
 function updCo(){var I=$('#co-info');if(!I)return;var g=function(k){var e=$('#co-'+k);return e?e.value:''},c={p:pn(g('p')),r:pn(g('r')),rt:pn(g('rt')),i:g('i'),f:g('f')};if(!(c.p>0&&c.i&&c.f&&c.f>=c.i)){I.textContent='';return}var r=coRate(c,1);I.textContent='Rate: '+coN(c)+' · rata '+(c.rt>0?'indicata ':'calcolata ')+eur(coRata(c))+' · 1ª rata: interessi '+eur(r.ip)+', capitale '+eur(r.cp)}
 function saveCo(){capCo();var c=ui.co,mu=c.k==='mutuo';
  if(!c.n.trim())return toast('Scrivi il nome del contratto');
  if(!c.i||!c.f)return toast('Inserisci inizio e fine');
  if(c.f<c.i)return toast('La fine deve essere dopo l’inizio');
  var o={id:c.id||Date.now(),k:c.k,n:c.n.trim(),v:c.v,i:c.i,f:c.f};
- if(mu){if(!(pn(c.p)>0))return toast('Inserisci il capitale finanziato');if(String(c.r).trim()==='')return toast('Inserisci il tasso di interesse');o.p=pn(c.p);o.r=pn(c.r);o.bk=(c.bk||'').trim();if(pn(c.rt)>0)o.rt=pn(c.rt)}
+ if(mu){if(!(pn(c.p)>0))return toast('Inserisci il capitale finanziato');if(String(c.r).trim()==='')return toast('Inserisci il tasso di interesse');o.p=pn(c.p);o.r=pn(c.r);if(pn(c.rt)>0)o.rt=pn(c.rt)}
  else{o.c=c.c.trim();o.nr=c.nr.trim();o.no=c.no.trim()}
  if(c.id)db.contr=db.contr.map(function(x){return x.id==o.id?o:x});else db.contr.push(o);
  save();ui.co=null;renderContratti();toast('Contratto salvato ✓')}
@@ -215,14 +252,14 @@ function renderContratti(){var h='';
   +'<label>Voce collegata</label><select id="co-v">'+voceOpts(c.v)+'</select>'
   +'<label>'+(mu?'Inizio (mese della prima rata)':'Data inizio')+'</label><input id="co-i" type="date" value="'+esc(c.i)+'">'
   +'<label>'+(mu?'Fine (mese dell’ultima rata)':'Scadenza')+'</label><input id="co-f" type="date" value="'+esc(c.f)+'">';
-  if(mu)h+='<label>Creditore (banca o finanziaria)</label><input id="co-bk" placeholder="es. Monte dei Paschi di Siena" value="'+esc(c.bk)+'"><label>Capitale finanziato (€)</label><input id="co-p" inputmode="decimal" placeholder="es. 150000" value="'+esc(c.p)+'"><label>Tasso di interesse annuo applicato (%)</label><input id="co-r" inputmode="decimal" placeholder="es. 2,85" value="'+esc(c.r)+'"><label>Rata mensile (€, facoltativa)</label><input id="co-rt" inputmode="decimal" placeholder="vuota = calcolata" value="'+esc(c.rt)+'"><div class="mu" id="co-info" style="margin-top:10px"></div><div class="mu" style="margin-top:8px">Usa il tasso nominale annuo (TAN) del contratto. Il calcolo è alla francese (rata costante, tasso fisso): per un tasso variabile o un preammortamento i valori sono stimati, e fa fede il piano della banca.</div>';
+  if(mu)h+='<label>Capitale finanziato (€)</label><input id="co-p" inputmode="decimal" placeholder="es. 150000" value="'+esc(c.p)+'"><label>Tasso di interesse annuo applicato (%)</label><input id="co-r" inputmode="decimal" placeholder="es. 2,85" value="'+esc(c.r)+'"><label>Rata mensile (€, facoltativa)</label><input id="co-rt" inputmode="decimal" placeholder="vuota = calcolata" value="'+esc(c.rt)+'"><div class="mu" id="co-info" style="margin-top:10px"></div><div class="mu" style="margin-top:8px">Usa il tasso nominale annuo (TAN) del contratto. Il calcolo è alla francese (rata costante, tasso fisso): per un tasso variabile o un preammortamento i valori sono stimati, e fa fede il piano della banca.</div>';
   else h+='<label>Controparte</label><input id="co-c" placeholder="es. Assicurazioni X" value="'+esc(c.c)+'"><label>Numero contratto</label><input id="co-nr" value="'+esc(c.nr)+'"><label>Note</label><input id="co-no" value="'+esc(c.no)+'">';
   h+='<button class="btn" id="co-save">Salva contratto</button>'+(c.id?'<button class="btn d" id="co-del">Elimina contratto</button>':'')+'<button class="btn s" id="co-cancel">Annulla</button></div>';
   $('#v-contratti').innerHTML=h;updCo();return}
  h='<div class="mu" style="margin-bottom:22px">Registra qui mutui e altri contratti e collegali a una voce. Con un mutuo collegato a Casa, in + Spesa capitale e interessi della rata si calcolano da soli.</div>';
  if(!db.contr.length)h+='<div class="card mu">Nessun contratto registrato.</div>';
  else h+='<div class="card"><h2>Contratti ('+db.contr.length+')</h2>'+db.contr.map(function(c){var x='';
-  if(c.k==='mutuo'){var td=today(),r=coFor(c,td);x=(c.bk?'<br>Creditore '+esc(c.bk):'')+'<br>Capitale '+eur(c.p)+' · tasso '+fmt(c.r)+'% · rata '+eur(coRata(c))+(r?'<br>Rata n. '+r.k+' di '+r.n+' · debito residuo '+eur(r.res):'')+'<br>Interessi '+td.slice(0,4)+': '+eur(coYear(c,td.slice(0,4)))}
+  if(c.k==='mutuo'){var td=today(),r=coFor(c,td);x='<br>Capitale '+eur(c.p)+' · tasso '+fmt(c.r)+'% · rata '+eur(coRata(c))+(r?'<br>Rata n. '+r.k+' di '+r.n+' · debito residuo '+eur(r.res):'')+'<br>Interessi '+td.slice(0,4)+': '+eur(coYear(c,td.slice(0,4)))}
   else x=(c.c?'<br>'+esc(c.c):'')+(c.nr?'<br>Contratto '+esc(c.nr):'')+'<br>'+ex(c.f);
   return'<div class="row tap" data-co="'+c.id+'"><span>'+esc(c.n)+'<div class="mu">'+CK[c.k]+' · '+esc(c.v)+'<br>'+fdt(c.i)+' → '+fdt(c.f)+x+'</div></span></div>'}).join('')+'</div>';
  h+='<button class="btn" id="co-add">Aggiungi contratto</button>';
@@ -279,26 +316,26 @@ function fillDT(){var h='',c=gv('c'),ca=c==='Casa',ba=c==='Famiglia',on=gv('t')!
   else h+='<div class="mu" style="margin-top:8px">'+(ca?'Se non è la rata di un mutuo per la prima casa, lascia No e inserisci solo l’importo.':ba?'Mensa e altre spese scolastiche: se è detraibile, ti chiedo il nome dell’alunno.':c==='Bus'?'Abbonamenti al trasporto pubblico (anche Autolinee Toscane), pagati con metodo tracciabile. Limite 250 € l’anno in totale.':'Conserva scontrino parlante o fattura. Il 19% si calcola sul totale annuo oltre 129,11 €.')+'</div>'}
  $('#dtf').innerHTML=h;var A=$('#a');if(A){var lk=on&&ca&&ui.dt;A.readOnly=lk;if(lk)syncCasa()}if(on&&ca&&ui.dt)autoCasa(false)}
 function fillF(){var h='',c=gv('c'),s=gv('s');if(gv('t')!=='e'){var fs=db.forn.filter(function(f){return f.c===c&&(!s||!f.s||f.s===s)});
- h=fs.length?'<label>'+(c==='Debiti'?'Creditore · tipo di debito':'Fornitore · tipologia di merce')+'</label><select id="f"><option value="">—</option>'+fs.map(function(f){return'<option value="'+f.id+'">'+esc(f.n)+(f.m?' · '+esc(f.m):'')+'</option>'}).join('')+'</select>':'<div class="mu" style="margin-top:18px">Nessun '+(c==='Debiti'?'creditore':'fornitore')+' per questa categoria: aggiungilo da Voci.</div>'}
+ h=fs.length?'<label>Fornitore · tipologia di merce</label><select id="f"><option value="">—</option>'+fs.map(function(f){return'<option value="'+f.id+'">'+esc(f.n)+(f.m?' · '+esc(f.m):'')+'</option>'}).join('')+'</select>':'<div class="mu" style="margin-top:18px">Nessun fornitore per questa categoria: aggiungilo da Voci.</div>'}
  $('#ff').innerHTML=h}
 function fnm(){var f=db.forn.filter(function(x){return x.id==gv('f')})[0];return f?f.n:''}
 function ex(e){if(!e)return'';var dd=Math.round((new Date(e)-new Date(today()))/864e5),c=dd<0?'rdt':dd<=60?'wn':'';return'<span class="'+c+'">scade '+e.slice(8)+'/'+e.slice(5,7)+'/'+e.slice(0,4)+(dd<0?' (scaduto)':dd<=60?' ('+dd+' gg)':'')+'</span>'}
 function subForn(n){var fl=db.forn.filter(function(f){return f.c===n});
- return '<div class="card"><h2>Sotto-voci</h2>'+(db.sub[n]||[]).map(function(s,i){return'<div class="row"><span>'+esc(s)+'</span><button class="x" data-ds="'+i+'">✕</button></div>'}).join('')+'<label>Nuova sotto-voce</label><input id="ns" placeholder="es. Gas"><button class="btn s" id="as">Aggiungi sotto-voce</button></div><div class="card"><h2>'+(n==='Debiti'?'Creditori':'Fornitori')+'</h2>'+(fl.length?fl.map(function(f){return'<div class="row tap" data-fe="'+f.id+'"><span style="display:flex;align-items:center">'+(f.l?'<img class="lg" src="'+f.l+'">':'')+'<span>'+esc(f.n)+'<div class="mu">'+esc([f.m,f.s].filter(Boolean).join(' · '))+(f.k?'<br>Contratto '+esc(f.k):'')+(f.e?'<br>'+ex(f.e):'')+'</div></span></span></div>'}).join(''):'<div class="mu">Nessun '+(n==='Debiti'?'creditore':'fornitore')+'.</div>')+'<button class="btn s" id="af">'+(n==='Debiti'?'Aggiungi creditore':'Aggiungi fornitore')+'</button></div>'}
+ return '<div class="card"><h2>Sotto-voci</h2>'+(db.sub[n]||[]).map(function(s,i){return'<div class="row"><span>'+esc(s)+'</span><button class="x" data-ds="'+i+'">✕</button></div>'}).join('')+'<label>Nuova sotto-voce</label><input id="ns" placeholder="es. Gas"><button class="btn s" id="as">Aggiungi sotto-voce</button></div><div class="card"><h2>Fornitori</h2>'+(fl.length?fl.map(function(f){return'<div class="row tap" data-fe="'+f.id+'"><span style="display:flex;align-items:center">'+(f.l?'<img class="lg" src="'+f.l+'">':'')+'<span>'+esc(f.n)+'<div class="mu">'+esc([f.m,f.s].filter(Boolean).join(' · '))+(f.k?'<br>Contratto '+esc(f.k):'')+(f.e?'<br>'+ex(f.e):'')+'</div></span></span></div>'}).join(''):'<div class="mu">Nessun fornitore.</div>')+'<button class="btn s" id="af">Aggiungi fornitore</button></div>'}
 function catOpts(t){if(t==='e')return INC.map(function(c){return'<option>'+c+'</option>'}).join('');var o='';for(var g in G){o+='<optgroup label="'+g+'">'+G[g].map(function(c){return'<option>'+c+'</option>'}).join('')+'</optgroup>'}return o}
 function renderAdd(){
  $('#v-add').innerHTML='<div class="card"><h2>Nuovo movimento</h2><label>Tipo</label><select id="t"><option value="s">Spesa</option><option value="e">Entrata</option></select><label>Importo (€)</label><input id="a" inputmode="decimal" placeholder="0,00"><label>Categoria</label><select id="c">'+catOpts('s')+'</select><div id="sf"></div><div id="ctf"></div><div id="dtf"></div><div id="ff"></div><label>Data</label><input id="d" type="date" value="'+today()+'"><label>Nota (facoltativa)</label><input id="n" placeholder="es. Esselunga"><button class="btn" id="sv">Salva</button></div>';
 }
 function spentBy(n){return sum(monthItems(cur).filter(function(i){return i.t!=='e'&&i.c===n}))}
 function renderVoci(){var h='';
- if(ui.fo){var f=ui.fo,ss=db.sub[ui.cat]||[],cr=ui.cat==='Debiti';
-  h='<div class="card"><h2>'+(f.id?'Modifica':'Nuovo')+(cr?' creditore · ':' fornitore · ')+esc(ui.cat)+'</h2><div style="display:flex;align-items:center;margin-top:8px"><img id="fo-img" class="'+(f.l?'lg':'hid')+'" src="'+(f.l||'')+'"><button class="btn s" id="pl" style="margin:0;width:auto;padding:10px 16px">Logo</button></div><input type="file" id="fo-l" accept="image/*" class="hid">'
-  +'<label>'+(cr?'Creditore':'Fornitore')+'</label><input id="fo-n" placeholder="'+(cr?'es. Findomestic':'es. Alperia')+'" value="'+esc(f.n)+'">'
-  +'<label>'+(cr?'Tipo di debito':'Tipologia di merce')+'</label><input id="fo-m" placeholder="'+(cr?'es. Credito al consumo, Prestito':'es. Gas, Energia, Alimentari')+'" value="'+esc(f.m)+'">'
+ if(ui.fo){var f=ui.fo,ss=db.sub[ui.cat]||[];
+  h='<div class="card"><h2>'+(f.id?'Modifica':'Nuovo')+' fornitore · '+esc(ui.cat)+'</h2><div style="display:flex;align-items:center;margin-top:8px"><img id="fo-img" class="'+(f.l?'lg':'hid')+'" src="'+(f.l||'')+'"><button class="btn s" id="pl" style="margin:0;width:auto;padding:10px 16px">Logo</button></div><input type="file" id="fo-l" accept="image/*" class="hid">'
+  +'<label>Fornitore</label><input id="fo-n" placeholder="es. Alperia" value="'+esc(f.n)+'">'
+  +'<label>Tipologia di merce</label><input id="fo-m" placeholder="es. Gas, Energia, Alimentari" value="'+esc(f.m)+'">'
   +(ss.length?'<label>Sotto-voce</label><select id="fo-s"><option value="">—</option>'+ss.map(function(s){return'<option'+(f.s===s?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select>':'')
-  +'<label>'+(cr?'Numero pratica / contratto':'Numero contratto')+'</label><input id="fo-k" value="'+esc(f.k)+'">'
-  +'<label>'+(cr?'Ultima rata / scadenza':'Scadenza contratto')+'</label><input id="fo-e" type="date" value="'+esc(f.e)+'">'
-  +'<button class="btn" id="fsv">'+(cr?'Salva creditore':'Salva fornitore')+'</button>'+(f.id?'<button class="btn d" id="fd">'+(cr?'Elimina creditore':'Elimina fornitore')+'</button>':'')+'<button class="btn s" id="fc">Annulla</button></div>';
+  +'<label>Numero contratto</label><input id="fo-k" value="'+esc(f.k)+'">'
+  +'<label>Scadenza contratto</label><input id="fo-e" type="date" value="'+esc(f.e)+'">'
+  +'<button class="btn" id="fsv">Salva fornitore</button>'+(f.id?'<button class="btn d" id="fd">Elimina fornitore</button>':'')+'<button class="btn s" id="fc">Annulla</button></div>';
   $('#v-voci').innerHTML=h;return}
  if(ui.cat){var n=ui.cat,isE=INC.indexOf(n)>=0;
   h+='<div class="card"><h2>'+esc(n)+'</h2><label style="margin-top:0">Colore</label><div style="margin-top:12px">'+PAL.map(function(c){return'<button class="sw'+(ui.pick===c?' on':'')+'" data-sw="'+c+'" style="background:'+c+'"></button>'}).join('')+'<button class="sw'+(!ui.pick?' on':'')+'" data-sw="" style="background:none;border:1px solid var(--bd)"></button></div>';
@@ -315,7 +352,7 @@ function renderDati(){
  h+='<div class="card"><button class="btn d" id="rs">Cancella tutti i dati</button></div><div class="mu" style="text-align:center">'+db.items.length+' movimenti registrati</div>';
  $('#v-dati').innerHTML=h;
 }
-function tab(t){['mese','add','voci','contratti','dati'].forEach(function(x){$('#v-'+x).className=x===t?'':'hid'});document.querySelectorAll('#dr button').forEach(function(b){b.className=b.dataset.t===t?'on':''});$('#tt').textContent={mese:'Mese',add:'Nuova spesa',voci:'Voci',contratti:'Contratti',dati:'Dati'}[t];document.body.classList.remove('mo');if(t==='add'){renderAdd();fillSF()}if(t==='mese')renderMese();if(t==='voci')renderVoci();if(t==='contratti')renderContratti();if(t==='dati')renderDati();window.scrollTo(0,0)}
+function tab(t){['mese','add','voci','contratti','creditori','dati'].forEach(function(x){$('#v-'+x).className=x===t?'':'hid'});document.querySelectorAll('#dr button').forEach(function(b){b.className=b.dataset.t===t?'on':''});$('#tt').textContent={mese:'Mese',add:'Nuova spesa',voci:'Voci',contratti:'Contratti',creditori:'Creditori',dati:'Dati'}[t];document.body.classList.remove('mo');if(t==='add'){renderAdd();fillSF()}if(t==='mese')renderMese();if(t==='voci')renderVoci();if(t==='contratti')renderContratti();if(t==='creditori')renderCred();if(t==='dati')renderDati();window.scrollTo(0,0)}
 
 function dl(name,type,bytes){
  var blob=new Blob([bytes],{type:type});
@@ -353,8 +390,19 @@ function makePDF(k,its){
 }
 
 document.addEventListener('click',function(e){
- var t=e.target.closest('[data-t],[data-m],[data-del],[data-cat],[data-sw],[data-vm],[data-y],[data-gm],[data-fe],[data-dt],[data-co],[data-xc],[data-sfe],[data-sk],[data-wd],[data-sxc],[data-sp],button')||e.target,d=t.dataset||{};
+ var t=e.target.closest('[data-t],[data-m],[data-del],[data-cat],[data-sw],[data-vm],[data-y],[data-gm],[data-fe],[data-dt],[data-co],[data-xc],[data-sfe],[data-sk],[data-wd],[data-sxc],[data-sp],[data-cr],[data-cdm],button')||e.target,d=t.dataset||{};
  if(d.t)return tab(d.t);
+ if(t.id==='cr-add'){ui.cn={n:'',t:'p',tel:'',sc:'',no:'',a:'',d:today()};renderCred();return window.scrollTo(0,0)}
+ if(d.cr){ui.cd=d.cr;ui.cm={k:'p'};renderCred();return window.scrollTo(0,0)}
+ if(d.crt){capCr();ui.cn.t=d.crt;return renderCred()}
+ if(d.cmk){capCm();ui.cm.k=d.cmk;return renderCred()}
+ if(t.id==='cr-save')return saveCr();
+ if(t.id==='cr-cancel'){ui.cn=null;return renderCred()}
+ if(t.id==='cr-back'){ui.cd=null;return renderCred()}
+ if(t.id==='cr-edit'){var ce=crGet(ui.cd);ui.cn={id:ce.id,n:ce.n,t:ce.t,tel:ce.tel||'',sc:ce.sc||'',no:ce.no||''};return renderCred()}
+ if(t.id==='cr-del'){if(confirm('Eliminare questo creditore e tutti i suoi movimenti?')){db.cred=db.cred.filter(function(x){return x.id!=ui.cd});save();ui.cd=null;renderCred()}return}
+ if(t.id==='cm-save')return saveCm();
+ if(d.cdm){if(confirm('Eliminare questo movimento?')){var cc0=crGet(ui.cd);cc0.mv=cc0.mv.filter(function(m){return m.id!=d.cdm});save();renderCred()}return}
  if(t.id==='sf-add'){ui.sc={n:'',t:'all',c:'Caffè',s:'',lim:'',dd:[],ex:FIXED.slice(),st:today()};renderDati();return window.scrollTo(0,0)}
  if(d.sp!==undefined){var pp=SP[+d.sp];ui.sc={n:pp.n,t:pp.t,c:pp.c||'Caffè',s:'',lim:pp.lim?String(pp.lim):'',dd:pp.dd.slice(),ex:(pp.ex||[]).slice(),st:today()};renderDati();return window.scrollTo(0,0)}
  if(d.sfe){var sx=db.sfide.filter(function(x){return x.id==d.sfe})[0];if(sx){ui.sc={id:sx.id,n:sx.n,t:sx.t,c:sx.c||'Caffè',s:sx.s||'',lim:sx.lim?dv(sx.lim):'',dd:sx.dd.slice(),ex:(sx.ex||[]).slice(),st:sx.st};renderDati();window.scrollTo(0,0)}return}
@@ -366,8 +414,8 @@ document.addEventListener('click',function(e){
  if(t.id==='sf-ics')return icsSf();
  if(t.id==='sf-del'){if(confirm('Eliminare la sfida?')){db.sfide=db.sfide.filter(function(x){return x.id!=ui.sc.id});save();ui.sc=null;renderDati()}return}
  if(d.xc!==undefined){ui.xc[d.xc]=!ui.xc[d.xc];return renderMese()}
- if(t.id==='co-add'){ui.co={k:'mutuo',v:'Casa',n:'',i:'',f:'',p:'',r:'',rt:'',c:'',nr:'',no:'',bk:''};renderContratti();return window.scrollTo(0,0)}
- if(d.co){var x0=coGet(d.co);if(x0){ui.co={id:x0.id,k:x0.k,v:x0.v,n:x0.n,i:x0.i,f:x0.f,p:dv(x0.p),r:dv(x0.r),rt:dv(x0.rt),c:x0.c||'',nr:x0.nr||'',no:x0.no||'',bk:x0.bk||''};renderContratti();window.scrollTo(0,0)}return}
+ if(t.id==='co-add'){ui.co={k:'mutuo',v:'Casa',n:'',i:'',f:'',p:'',r:'',rt:'',c:'',nr:'',no:''};renderContratti();return window.scrollTo(0,0)}
+ if(d.co){var x0=coGet(d.co);if(x0){ui.co={id:x0.id,k:x0.k,v:x0.v,n:x0.n,i:x0.i,f:x0.f,p:dv(x0.p),r:dv(x0.r),rt:dv(x0.rt),c:x0.c||'',nr:x0.nr||'',no:x0.no||''};renderContratti();window.scrollTo(0,0)}return}
  if(d.ck){capCo();ui.co.k=d.ck;return renderContratti()}
  if(t.id==='co-cancel'){ui.co=null;return renderContratti()}
  if(t.id==='co-save')return saveCo();
@@ -386,8 +434,8 @@ document.addEventListener('click',function(e){
  if(d.fe){cap();ui.fo=JSON.parse(JSON.stringify(db.forn.filter(function(f){return f.id==d.fe})[0]));renderVoci();return window.scrollTo(0,0)}
  if(t.id==='fc'){ui.fo=null;return renderVoci()}
  if(t.id==='pl')return $('#fo-l').click();
- if(t.id==='fd'){if(confirm(ui.cat==='Debiti'?'Eliminare il creditore?':'Eliminare il fornitore?')){db.forn=db.forn.filter(function(f){return f.id!=ui.fo.id});save();ui.fo=null;renderVoci()}return}
- if(t.id==='fsv'){var nm=$('#fo-n').value.trim();if(!nm)return toast(ui.cat==='Debiti'?'Scrivi il nome del creditore':'Scrivi il nome del fornitore');var o2={id:ui.fo.id||Date.now(),n:nm,m:$('#fo-m').value.trim(),c:ui.cat,s:gv('fo-s'),k:$('#fo-k').value.trim(),e:$('#fo-e').value,l:ui.fo.l||''};if(ui.fo.id)db.forn=db.forn.map(function(f){return f.id==o2.id?o2:f});else db.forn.push(o2);save();ui.fo=null;renderVoci();return toast(ui.cat==='Debiti'?'Creditore salvato ✓':'Fornitore salvato ✓')}
+ if(t.id==='fd'){if(confirm('Eliminare il fornitore?')){db.forn=db.forn.filter(function(f){return f.id!=ui.fo.id});save();ui.fo=null;renderVoci()}return}
+ if(t.id==='fsv'){var nm=$('#fo-n').value.trim();if(!nm)return toast('Scrivi il nome del fornitore');var o2={id:ui.fo.id||Date.now(),n:nm,m:$('#fo-m').value.trim(),c:ui.cat,s:gv('fo-s'),k:$('#fo-k').value.trim(),e:$('#fo-e').value,l:ui.fo.l||''};if(ui.fo.id)db.forn=db.forn.map(function(f){return f.id==o2.id?o2:f});else db.forn.push(o2);save();ui.fo=null;renderVoci();return toast('Fornitore salvato ✓')}
  if(d.cat){ui.cat=d.cat;ui.pick=cc(d.cat);ui.bud=cb(d.cat)?String(cb(d.cat)).replace('.',','):'';renderVoci();return window.scrollTo(0,0)}
  if(d.sw!==undefined){ui.bud=$('#bb')?$('#bb').value:ui.bud;ui.pick=d.sw;return renderVoci()}
  if(t.id==='cb2'){ui.cat=null;return renderVoci()}
