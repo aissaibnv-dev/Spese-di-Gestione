@@ -70,15 +70,25 @@ input:focus,select:focus{border-bottom-color:var(--tx)}
 <nav id="dr"><h2>Spese</h2><button data-t="mese" class="on">Mese</button><button data-t="add">+ Spesa</button><button data-t="voci">Voci</button><button data-t="contratti">Contratti</button><button data-t="dati">Dati</button></nav>
 <script>
 var MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-var G={'Casa & utenze':['Casa','Bollette','Condominio','Accessori casa'],'Spesa & pasti':['Spesa','Ristorante','Caffè','Alcol e tabacco'],'Famiglia':['Bambini','Hanan','Salute','Cura personale'],'Trasporti':['Auto','Benzina','Bus'],'Tempo libero':['Vacanze','Istruzione','Divertimento','Vestiti'],'Lavoro & varie':['Lavoro','Multe','Beneficenza','Spreco'],'Finanze':['Investimenti','Debiti','Imprevisti','Tasse']};
-var INC=['Assegno Unico','Deposito','Extra','Rimborso','Salario','Risparmi'];
+var G={'Casa & utenze':['Casa','Bollette','Condominio','Accessori casa'],'Spesa & pasti':['Spesa','Ristorante','Caffè','Alcol e tabacco'],'Famiglia':['Famiglia','Salute','Cura personale'],'Trasporti':['Auto','Benzina','Bus'],'Tempo libero':['Vacanze','Istruzione','Divertimento','Vestiti'],'Lavoro & varie':['Lavoro','Multe','Beneficenza','Spreco'],'Finanze':['Investimenti','Debiti','Imprevisti','Tasse']};
+var INC=['Assegno Unico','Deposito','Altre entrate','Salario','Risparmi'];
 var SEED=[];
 var $=function(s){return document.querySelector(s)};
 var db={items:[],seeded:false,cat:{}};
 var ui={cat:null,pick:'',bud:'',fo:null,q:0,cp:'',it:'',al:'',ct:'',co:null,xc:{},sc:null};
 var PAL=['#e5484d','#f76b15','#e5a50a','#46a758','#12a594','#0091ff','#3e63dd','#8e4ec6','#d6409f','#7c7c78','#a18072','#111111'];
 try{var r=localStorage.getItem('spese_v1');if(r)db=JSON.parse(r)}catch(e){}
-function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[];db.contr=db.contr||[];db.sfide=db.sfide||[];if(!db.cpOk){db.sub['Cura personale']=db.sub['Cura personale']||['Parrucchiere'];db.cpOk=1}}
+function fix(){db.cat=db.cat||{};db.sub=db.sub||{Bollette:['Gas','Acqua','Elettricità','Wifi']};db.forn=db.forn||[];db.contr=db.contr||[];db.sfide=db.sfide||[];if(!db.cpOk){db.sub['Cura personale']=db.sub['Cura personale']||['Parrucchiere'];db.cpOk=1}mig()}
+function mig(){var M={Hanan:'Famiglia',Bambini:'Famiglia',Extra:'Altre entrate',Rimborso:'Altre entrate'},first=!db.mgOk;
+ db.items.forEach(function(i){var m=M[i.c];if(m){if(!i.s)i.s=i.c;i.c=m}});
+ db.forn.forEach(function(f){if(M[f.c])f.c=M[f.c]});
+ db.contr.forEach(function(c){if(M[c.v])c.v=M[c.v]});
+ db.sfide.forEach(function(x){if(M[x.c])x.c=M[x.c];if(x.ex){var r=[];x.ex.forEach(function(e){e=M[e]||e;if(r.indexOf(e)<0)r.push(e)});x.ex=r}});
+ function mc(to,froms){var o=db.cat[to]||{};froms.forEach(function(f){var x=db.cat[f];if(!x)return;if(!o.c&&x.c)o.c=x.c;if(x.b>0)o.b=Math.round(((o.b||0)+x.b)*100)/100;delete db.cat[f]});if(o.c||o.b)db.cat[to]=o}
+ function ms(to,froms,seed){var a=(db.sub[to]||[]).slice();(first?seed:[]).concat(froms.reduce(function(r,f){return r.concat(db.sub[f]||[])},[])).forEach(function(x){if(a.indexOf(x)<0)a.push(x)});froms.forEach(function(f){delete db.sub[f]});db.sub[to]=a}
+ mc('Famiglia',['Bambini','Hanan']);mc('Altre entrate',['Extra','Rimborso']);
+ ms('Famiglia',['Bambini','Hanan'],['Hanan','Bambini']);ms('Altre entrate',['Extra','Rimborso'],['Extra','Rimborso']);
+ db.mgOk=1}
 fix();
 function save(){try{localStorage.setItem('spese_v1',JSON.stringify(db))}catch(e){toast('Salvataggio non riuscito: fai un backup dei dati')}}
 function toast(t){var e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(function(){e.className=''},2400)}
@@ -124,7 +134,7 @@ function renderMese(){
  its.forEach(function(i){h+=mvRow(i)});
  h+='</div>';$('#v-mese').innerHTML=h;
 }
-function mvRow(i,cat){var tg=i.t!=='e'&&isDT(i.c)?'<span class="tap'+(i.dt?' in':'')+'" data-dt="'+i.id+'" style="display:inline-block;padding:4px 0">'+(i.dt?'detraibile 19%'+(i.al?' · '+esc(i.al):''):'non detraibile')+'</span>':'',ds=i.d.slice(8)+'/'+i.d.slice(5,7),ex=[];
+function mvRow(i,cat){var tg=i.t!=='e'&&isDT(i.c,i.s)?'<span class="tap'+(i.dt?' in':'')+'" data-dt="'+i.id+'" style="display:inline-block;padding:4px 0">'+(i.dt?'detraibile 19%'+(i.al?' · '+esc(i.al):''):'non detraibile')+'</span>':'',ds=i.d.slice(8)+'/'+i.d.slice(5,7),ex=[];
  if(i.fn)ex.push(esc(i.fn));if(i.n)ex.push(esc(i.n));if(i.ct&&coGet(i.ct))ex.push(esc(coGet(i.ct).n));if(tg)ex.push(tg);
  var top=cat?ds+(i.s?' · '+esc(i.s):''):dot(i.c)+esc(i.c)+(i.s?' · '+esc(i.s):''),sub=cat?ex.join(' · '):ds+(ex.length?' · '+ex.join(' · '):'');
  return'<div class="row"><div><div>'+top+'</div>'+(sub?'<div class="mu">'+sub+'</div>':'')+'</div><div style="white-space:nowrap">'+(i.t==='e'?'<span class="in">+ '+eur(i.a)+'</span>':eur(i.a))+'<button class="x" data-del="'+i.id+'">✕</button></div></div>'}
@@ -186,14 +196,14 @@ function autoCasa(force){if(!(gv('t')!=='e'&&gv('c')==='Casa'&&ui.dt))return;var
  if(!r){P.textContent='La data è fuori dalla durata del contratto ('+fdt(c.i)+' → '+fdt(c.f)+'): inserisci capitale e interessi a mano.';return}
  if(force||!(ui.cp||ui.it)){ui.cp=r.cp.toFixed(2).replace('.',',');ui.it=r.ip.toFixed(2).replace('.',',');var a=$('#cp'),b=$('#it');if(a)a.value=ui.cp;if(b)b.value=ui.it;syncCasa()}
  P.textContent='Rata n. '+r.k+' di '+r.n+' · tasso '+fmt(c.r)+'% · debito residuo dopo la rata '+eur(r.res)+'. Valori calcolati: correggili se la banca indica importi diversi.'}
-function capCo(){if(!ui.co)return;var m={n:'co-n',v:'co-v',i:'co-i',f:'co-f',p:'co-p',r:'co-r',rt:'co-rt',c:'co-c',nr:'co-nr',no:'co-no'};for(var k in m){var e=$('#'+m[k]);if(e)ui.co[k]=e.value}}
+function capCo(){if(!ui.co)return;var m={n:'co-n',v:'co-v',i:'co-i',f:'co-f',p:'co-p',r:'co-r',rt:'co-rt',c:'co-c',nr:'co-nr',no:'co-no',bk:'co-bk'};for(var k in m){var e=$('#'+m[k]);if(e)ui.co[k]=e.value}}
 function updCo(){var I=$('#co-info');if(!I)return;var g=function(k){var e=$('#co-'+k);return e?e.value:''},c={p:pn(g('p')),r:pn(g('r')),rt:pn(g('rt')),i:g('i'),f:g('f')};if(!(c.p>0&&c.i&&c.f&&c.f>=c.i)){I.textContent='';return}var r=coRate(c,1);I.textContent='Rate: '+coN(c)+' · rata '+(c.rt>0?'indicata ':'calcolata ')+eur(coRata(c))+' · 1ª rata: interessi '+eur(r.ip)+', capitale '+eur(r.cp)}
 function saveCo(){capCo();var c=ui.co,mu=c.k==='mutuo';
  if(!c.n.trim())return toast('Scrivi il nome del contratto');
  if(!c.i||!c.f)return toast('Inserisci inizio e fine');
  if(c.f<c.i)return toast('La fine deve essere dopo l’inizio');
  var o={id:c.id||Date.now(),k:c.k,n:c.n.trim(),v:c.v,i:c.i,f:c.f};
- if(mu){if(!(pn(c.p)>0))return toast('Inserisci il capitale finanziato');if(String(c.r).trim()==='')return toast('Inserisci il tasso di interesse');o.p=pn(c.p);o.r=pn(c.r);if(pn(c.rt)>0)o.rt=pn(c.rt)}
+ if(mu){if(!(pn(c.p)>0))return toast('Inserisci il capitale finanziato');if(String(c.r).trim()==='')return toast('Inserisci il tasso di interesse');o.p=pn(c.p);o.r=pn(c.r);o.bk=(c.bk||'').trim();if(pn(c.rt)>0)o.rt=pn(c.rt)}
  else{o.c=c.c.trim();o.nr=c.nr.trim();o.no=c.no.trim()}
  if(c.id)db.contr=db.contr.map(function(x){return x.id==o.id?o:x});else db.contr.push(o);
  save();ui.co=null;renderContratti();toast('Contratto salvato ✓')}
@@ -205,14 +215,14 @@ function renderContratti(){var h='';
   +'<label>Voce collegata</label><select id="co-v">'+voceOpts(c.v)+'</select>'
   +'<label>'+(mu?'Inizio (mese della prima rata)':'Data inizio')+'</label><input id="co-i" type="date" value="'+esc(c.i)+'">'
   +'<label>'+(mu?'Fine (mese dell’ultima rata)':'Scadenza')+'</label><input id="co-f" type="date" value="'+esc(c.f)+'">';
-  if(mu)h+='<label>Capitale finanziato (€)</label><input id="co-p" inputmode="decimal" placeholder="es. 150000" value="'+esc(c.p)+'"><label>Tasso di interesse annuo applicato (%)</label><input id="co-r" inputmode="decimal" placeholder="es. 2,85" value="'+esc(c.r)+'"><label>Rata mensile (€, facoltativa)</label><input id="co-rt" inputmode="decimal" placeholder="vuota = calcolata" value="'+esc(c.rt)+'"><div class="mu" id="co-info" style="margin-top:10px"></div><div class="mu" style="margin-top:8px">Usa il tasso nominale annuo (TAN) del contratto. Il calcolo è alla francese (rata costante, tasso fisso): per un tasso variabile o un preammortamento i valori sono stimati, e fa fede il piano della banca.</div>';
+  if(mu)h+='<label>Creditore (banca o finanziaria)</label><input id="co-bk" placeholder="es. Monte dei Paschi di Siena" value="'+esc(c.bk)+'"><label>Capitale finanziato (€)</label><input id="co-p" inputmode="decimal" placeholder="es. 150000" value="'+esc(c.p)+'"><label>Tasso di interesse annuo applicato (%)</label><input id="co-r" inputmode="decimal" placeholder="es. 2,85" value="'+esc(c.r)+'"><label>Rata mensile (€, facoltativa)</label><input id="co-rt" inputmode="decimal" placeholder="vuota = calcolata" value="'+esc(c.rt)+'"><div class="mu" id="co-info" style="margin-top:10px"></div><div class="mu" style="margin-top:8px">Usa il tasso nominale annuo (TAN) del contratto. Il calcolo è alla francese (rata costante, tasso fisso): per un tasso variabile o un preammortamento i valori sono stimati, e fa fede il piano della banca.</div>';
   else h+='<label>Controparte</label><input id="co-c" placeholder="es. Assicurazioni X" value="'+esc(c.c)+'"><label>Numero contratto</label><input id="co-nr" value="'+esc(c.nr)+'"><label>Note</label><input id="co-no" value="'+esc(c.no)+'">';
   h+='<button class="btn" id="co-save">Salva contratto</button>'+(c.id?'<button class="btn d" id="co-del">Elimina contratto</button>':'')+'<button class="btn s" id="co-cancel">Annulla</button></div>';
   $('#v-contratti').innerHTML=h;updCo();return}
  h='<div class="mu" style="margin-bottom:22px">Registra qui mutui e altri contratti e collegali a una voce. Con un mutuo collegato a Casa, in + Spesa capitale e interessi della rata si calcolano da soli.</div>';
  if(!db.contr.length)h+='<div class="card mu">Nessun contratto registrato.</div>';
  else h+='<div class="card"><h2>Contratti ('+db.contr.length+')</h2>'+db.contr.map(function(c){var x='';
-  if(c.k==='mutuo'){var td=today(),r=coFor(c,td);x='<br>Capitale '+eur(c.p)+' · tasso '+fmt(c.r)+'% · rata '+eur(coRata(c))+(r?'<br>Rata n. '+r.k+' di '+r.n+' · debito residuo '+eur(r.res):'')+'<br>Interessi '+td.slice(0,4)+': '+eur(coYear(c,td.slice(0,4)))}
+  if(c.k==='mutuo'){var td=today(),r=coFor(c,td);x=(c.bk?'<br>Creditore '+esc(c.bk):'')+'<br>Capitale '+eur(c.p)+' · tasso '+fmt(c.r)+'% · rata '+eur(coRata(c))+(r?'<br>Rata n. '+r.k+' di '+r.n+' · debito residuo '+eur(r.res):'')+'<br>Interessi '+td.slice(0,4)+': '+eur(coYear(c,td.slice(0,4)))}
   else x=(c.c?'<br>'+esc(c.c):'')+(c.nr?'<br>Contratto '+esc(c.nr):'')+'<br>'+ex(c.f);
   return'<div class="row tap" data-co="'+c.id+'"><span>'+esc(c.n)+'<div class="mu">'+CK[c.k]+' · '+esc(c.v)+'<br>'+fdt(c.i)+' → '+fdt(c.f)+x+'</div></span></div>'}).join('')+'</div>';
  h+='<button class="btn" id="co-add">Aggiungi contratto</button>';
@@ -222,7 +232,7 @@ function dtBus(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='
 function rw(a,b,bold){return'<div class="row"><span class="mu">'+a+'</span><span'+(bold?' style="font-weight:600"':'')+'>'+b+'</span></div>'}
 function nt(t){return'<div class="mu" style="margin-top:14px">'+t+'</div>'}
 function dtCasa(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='Casa'}),q=l.reduce(function(m,i){return Math.max(m,i.q||100)},0),ipc=Math.round(l.reduce(function(s,i){return s+(i.ip||0)},0)*100),sc=Math.round(ipc*q/100),lc=Math.round(400000*q/100),bc=Math.min(sc,lc);if(!l.length)q=100;return{l:l,q:q,rate:sum(l),cap:l.reduce(function(s,i){return s+(i.cp||0)},0),ip:ipc/100,share:sc/100,limit:lc/100,base:bc/100,det:Math.round(bc*0.19)/100,over:(sc-bc)/100,oth:sum(its.filter(function(i){return i.t!=='e'&&i.c==='Casa'&&!i.dt}))}}
-function dtScuola(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='Bambini'}),g={},o=[],det=0;l.forEach(function(i){var n=(i.al||'Alunno').trim(),k=n.toLowerCase();if(!g[k]){g[k]={n:n,k:0,tc:0};o.push(g[k])}g[k].k++;g[k].tc+=Math.round(i.a*100)});o.forEach(function(x){x.tot=x.tc/100;var bc=Math.min(x.tc,100000);x.base=bc/100;x.over=(x.tc-bc)/100;x.det=Math.round(bc*0.19)/100;det+=x.det});return{l:l,g:o,det:Math.round(det*100)/100,oth:sum(its.filter(function(i){return i.t!=='e'&&i.c==='Bambini'&&!i.dt}))}}
+function dtScuola(its){var l=its.filter(function(i){return i.t!=='e'&&i.dt&&i.c==='Famiglia'&&i.s!=='Hanan'}),g={},o=[],det=0;l.forEach(function(i){var n=(i.al||'Alunno').trim(),k=n.toLowerCase();if(!g[k]){g[k]={n:n,k:0,tc:0};o.push(g[k])}g[k].k++;g[k].tc+=Math.round(i.a*100)});o.forEach(function(x){x.tot=x.tc/100;var bc=Math.min(x.tc,100000);x.base=bc/100;x.over=(x.tc-bc)/100;x.det=Math.round(bc*0.19)/100;det+=x.det});return{l:l,g:o,det:Math.round(det*100)/100,oth:sum(its.filter(function(i){return i.t!=='e'&&i.c==='Famiglia'&&i.s!=='Hanan'&&!i.dt}))}}
 function dtCards(its){var c=dtCalc(its),u=dtBus(its),m=dtCasa(its),sc=dtScuola(its),h='<div class="card"><h2>Detrazioni 730 · totale</h2><div class="mu">Rimborso atteso (19%)</div><div class="big">'+eur(c.det+u.det+m.det+sc.det)+'</div>'+nt('Da indicare nel quadro E del 730/'+(+cy+1)+'. Sono sconti sull’IRPEF: ti tornano solo fino a capienza dell’imposta dovuta. Il 730 precompilato riporta già le spese sanitarie tracciate dalla Tessera Sanitaria: controlla che i totali coincidano.')+'</div>';
  h+='<div class="card"><h2>Spese sanitarie</h2>'+rw('Spese detraibili ('+c.l.length+')',eur(c.tot))+rw('Franchigia','− '+eur(FR))+rw('Base detraibile',eur(c.base))+rw('Rimborso atteso',eur(c.det),1);
  if(!c.l.length)h+=nt('Nessuna spesa segnata come detraibile. Quando registri una spesa in Salute, tocca “Sì, 19%”.');
@@ -240,11 +250,11 @@ function dtCards(its){var c=dtCalc(its),u=dtBus(its),m=dtCasa(its),sc=dtScuola(i
  h+=nt('Vale per il mutuo ipotecario per l’acquisto dell’abitazione principale: si detrae il 19% degli interessi, fino a 4.000 € l’anno (760 € di sconto), da dividere tra i cointestatari. Nel limite rientrano anche gli oneri accessori (notaio, perizia…): se li hai pagati, sommali agli interessi. Per la dichiarazione fa fede il certificato interessi della banca. Nel 730/2026: quadro E, rigo E7.')+'</div>';
  h+='<div class="card"><h2>Spese scolastiche · mensa</h2>';
  sc.g.forEach(function(g){h+='<div style="margin-bottom:6px"><div style="font-weight:600;margin:12px 0 2px">'+esc(g.n)+'</div>'+rw('Spese detraibili ('+g.k+')',eur(g.tot))+rw('Base detraibile (limite € 1.000)',eur(g.base))+rw('Rimborso atteso',eur(g.det),1)+(g.over>0?nt('Eccedenza oltre il limite, non detraibile: '+eur(g.over)+'.'):'')+'</div>'});
- if(!sc.g.length)h+=nt('Nessuna spesa segnata come detraibile. Quando registri una spesa Bambini, tocca “Sì, 19%” e scrivi il nome dell’alunno.');
- if(sc.oth>0)h+=nt('Altre spese Bambini non segnate come detraibili: '+eur(sc.oth)+'. Per cambiarle tocca “non detraibile” nell’elenco del mese.');
+ if(!sc.g.length)h+=nt('Nessuna spesa segnata come detraibile. Quando registri una spesa Famiglia (non Hanan), tocca “Sì, 19%” e scrivi il nome dell’alunno.');
+ if(sc.oth>0)h+=nt('Altre spese Famiglia (escluso Hanan) non segnate come detraibili: '+eur(sc.oth)+'. Per cambiarle tocca “non detraibile” nell’elenco del mese.');
  h+=nt('La mensa scolastica, anche se gestita dal Comune, rientra tra le spese di istruzione: 19% fino a 1.000 € l’anno per ogni alunno (190 € di sconto). Il limite è unico per tutte le spese scolastiche dello stesso alunno (iscrizione, scuolabus, contributi deliberati dalla scuola…) e va ripartito tra i genitori se pagano entrambi. Nel 730/2026: righi E8-E10, codice 12, un rigo per alunno. Pagamento tracciabile (PagoPA, bollettino, carta). Se il datore di lavoro ti rimborsa la mensa (vedi CU), quella parte rientra nello stesso limite.')+'</div>';
  var all=c.l.concat(u.l,m.l,sc.l);
- if(all.length)h+='<div class="card"><h2>Spese detraibili</h2>'+all.sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}).map(function(i){return'<div class="row"><span>'+i.d.slice(8)+'/'+i.d.slice(5,7)+'<span class="mu"> · '+esc(i.c)+(i.c==='Casa'&&i.ip>0?' · interessi '+eur(i.ip):i.c==='Bambini'&&i.al?' · '+esc(i.al):(i.s||i.n?' · '+esc(i.s||i.n):''))+'</span></span><span>'+eur(i.a)+'</span></div>'}).join('')+'</div>';
+ if(all.length)h+='<div class="card"><h2>Spese detraibili</h2>'+all.sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}).map(function(i){return'<div class="row"><span>'+i.d.slice(8)+'/'+i.d.slice(5,7)+'<span class="mu"> · '+esc(i.c)+(i.c==='Casa'&&i.ip>0?' · interessi '+eur(i.ip):i.c==='Famiglia'&&i.al?' · '+esc(i.al):(i.s||i.n?' · '+esc(i.s||i.n):''))+'</span></span><span>'+eur(i.a)+'</span></div>'}).join('')+'</div>';
  return h}
 function seg(){return '<div class="seg"><button data-vm="m"'+(vm==='m'?' class="on"':'')+'>Mese</button><button data-vm="y"'+(vm==='y'?' class="on"':'')+'>Anno</button></div>'}
 function renderAnno(){
@@ -257,38 +267,38 @@ function renderAnno(){
  $('#v-mese').innerHTML=h}
 function gv(i){var e=$('#'+i);return e?e.value:''}
 function cap(){if($('#bb'))ui.bud=$('#bb').value}
-function fillSF(){var h='';if(gv('t')!=='e'){var ss=db.sub[gv('c')]||[];if(ss.length)h='<label>Sotto-voce</label><select id="s"><option value="">—</option>'+ss.map(function(s){return'<option>'+esc(s)+'</option>'}).join('')+'</select>'}$('#sf').innerHTML=h;fillCT();fillDT();fillF()}
+function fillSF(){var h='';if(gv('t')!=='e'||gv('c')==='Altre entrate'){var ss=db.sub[gv('c')]||[];if(ss.length)h='<label>Sotto-voce</label><select id="s"><option value="">—</option>'+ss.map(function(s){return'<option>'+esc(s)+'</option>'}).join('')+'</select>'}$('#sf').innerHTML=h;fillCT();fillDT();fillF()}
 function fillCT(){var h='',c=gv('c'),cs=gv('t')!=='e'?db.contr.filter(function(x){return x.v===c}):[];if(!cs.some(function(x){return x.id==ui.ct}))ui.ct='';if(cs.length)h='<label>Contratto</label><select id="ct"><option value="">—</option>'+cs.map(function(x){return'<option value="'+x.id+'"'+(x.id==ui.ct?' selected':'')+'>'+esc(x.n)+'</option>'}).join('')+'</select>';$('#ctf').innerHTML=h}
-function isDT(c){return c==='Salute'||c==='Bus'||c==='Casa'||c==='Bambini'}
+function isDT(c,s){return c==='Salute'||c==='Bus'||c==='Casa'||(c==='Famiglia'&&s!=='Hanan')}
 function pn(v){return parseFloat(String(v==null?'':v).replace(',','.'))||0}
 function syncCasa(){var A=$('#a');if(!A)return;var t=Math.round((pn(ui.cp)+pn(ui.it))*100)/100,ip=pn(ui.it);A.value=t>0?t.toFixed(2).replace('.',','):'';var P=$('#dtp');if(P)P.textContent=(ip>0&&ui.q)?'Tua quota di interessi: '+eur(ip*ui.q/100)+' · il capitale non si detrae.':'Il capitale non si detrae: conta solo la quota interessi.'}
-function fillDT(){var h='',c=gv('c'),ca=c==='Casa',ba=c==='Bambini',on=gv('t')!=='e'&&isDT(c);
+function fillDT(){var h='',c=gv('c'),ca=c==='Casa',ba=c==='Famiglia',on=gv('t')!=='e'&&isDT(c,gv('s'));
  if(on){h='<label>'+(ca?'Rata del mutuo detraibile nel 730?':ba?'Spesa scolastica detraibile nel 730?':c==='Bus'?'Abbonamento detraibile nel 730?':'Detraibile nel 730?')+'</label><div class="seg" style="margin:10px 0 0"><button data-dtf="0"'+(!ui.dt?' class="on"':'')+'>No</button><button data-dtf="1"'+(ui.dt?' class="on"':'')+'>Sì, 19%</button></div>';
   if(ca&&ui.dt){h+='<label>Intestazione del mutuo</label><div class="seg" style="margin:10px 0 0"><button data-dtq="100"'+(ui.q===100?' class="on"':'')+'>100% solo io</button><button data-dtq="50"'+(ui.q===50?' class="on"':'')+'>50% cointestato</button></div><label>Quota capitale della rata (€)</label><input id="cp" inputmode="decimal" placeholder="0,00" value="'+esc(ui.cp)+'"><label>Quota interessi della rata (€)</label><input id="it" inputmode="decimal" placeholder="0,00" value="'+esc(ui.it)+'"><div class="mu" id="dtp" style="margin-top:8px"></div><div class="mu" id="ctp" style="margin-top:8px"></div><div class="mu" style="margin-top:8px">Prendi capitale e interessi dal piano di ammortamento o dalla banca, per l’intera rata (non solo la tua metà). L’importo della spesa si calcola da solo.</div>'}
   else if(ba&&ui.dt){if(!ui.al)ui.al=db.lastAl||'';var nms=[];db.items.forEach(function(i){if(i.al&&nms.indexOf(i.al)<0)nms.push(i.al)});h+='<label>Alunno</label><input id="al" list="als" placeholder="es. Adam" value="'+esc(ui.al)+'"><datalist id="als">'+nms.map(function(n){return'<option value="'+esc(n)+'">'}).join('')+'</datalist><div class="mu" style="margin-top:8px">Mensa e altre spese scolastiche (infanzia, primo e secondo ciclo), pagate con metodo tracciabile. Limite 1.000 € l’anno per ogni alunno, in totale per tutte le sue spese scolastiche.</div>'}
   else h+='<div class="mu" style="margin-top:8px">'+(ca?'Se non è la rata di un mutuo per la prima casa, lascia No e inserisci solo l’importo.':ba?'Mensa e altre spese scolastiche: se è detraibile, ti chiedo il nome dell’alunno.':c==='Bus'?'Abbonamenti al trasporto pubblico (anche Autolinee Toscane), pagati con metodo tracciabile. Limite 250 € l’anno in totale.':'Conserva scontrino parlante o fattura. Il 19% si calcola sul totale annuo oltre 129,11 €.')+'</div>'}
  $('#dtf').innerHTML=h;var A=$('#a');if(A){var lk=on&&ca&&ui.dt;A.readOnly=lk;if(lk)syncCasa()}if(on&&ca&&ui.dt)autoCasa(false)}
 function fillF(){var h='',c=gv('c'),s=gv('s');if(gv('t')!=='e'){var fs=db.forn.filter(function(f){return f.c===c&&(!s||!f.s||f.s===s)});
- h=fs.length?'<label>Fornitore · tipologia di merce</label><select id="f"><option value="">—</option>'+fs.map(function(f){return'<option value="'+f.id+'">'+esc(f.n)+(f.m?' · '+esc(f.m):'')+'</option>'}).join('')+'</select>':'<div class="mu" style="margin-top:18px">Nessun fornitore per questa categoria: aggiungilo da Voci.</div>'}
+ h=fs.length?'<label>'+(c==='Debiti'?'Creditore · tipo di debito':'Fornitore · tipologia di merce')+'</label><select id="f"><option value="">—</option>'+fs.map(function(f){return'<option value="'+f.id+'">'+esc(f.n)+(f.m?' · '+esc(f.m):'')+'</option>'}).join('')+'</select>':'<div class="mu" style="margin-top:18px">Nessun '+(c==='Debiti'?'creditore':'fornitore')+' per questa categoria: aggiungilo da Voci.</div>'}
  $('#ff').innerHTML=h}
 function fnm(){var f=db.forn.filter(function(x){return x.id==gv('f')})[0];return f?f.n:''}
 function ex(e){if(!e)return'';var dd=Math.round((new Date(e)-new Date(today()))/864e5),c=dd<0?'rdt':dd<=60?'wn':'';return'<span class="'+c+'">scade '+e.slice(8)+'/'+e.slice(5,7)+'/'+e.slice(0,4)+(dd<0?' (scaduto)':dd<=60?' ('+dd+' gg)':'')+'</span>'}
 function subForn(n){var fl=db.forn.filter(function(f){return f.c===n});
- return '<div class="card"><h2>Sotto-voci</h2>'+(db.sub[n]||[]).map(function(s,i){return'<div class="row"><span>'+esc(s)+'</span><button class="x" data-ds="'+i+'">✕</button></div>'}).join('')+'<label>Nuova sotto-voce</label><input id="ns" placeholder="es. Gas"><button class="btn s" id="as">Aggiungi sotto-voce</button></div><div class="card"><h2>Fornitori</h2>'+(fl.length?fl.map(function(f){return'<div class="row tap" data-fe="'+f.id+'"><span style="display:flex;align-items:center">'+(f.l?'<img class="lg" src="'+f.l+'">':'')+'<span>'+esc(f.n)+'<div class="mu">'+esc([f.m,f.s].filter(Boolean).join(' · '))+(f.k?'<br>Contratto '+esc(f.k):'')+(f.e?'<br>'+ex(f.e):'')+'</div></span></span></div>'}).join(''):'<div class="mu">Nessun fornitore.</div>')+'<button class="btn s" id="af">Aggiungi fornitore</button></div>'}
+ return '<div class="card"><h2>Sotto-voci</h2>'+(db.sub[n]||[]).map(function(s,i){return'<div class="row"><span>'+esc(s)+'</span><button class="x" data-ds="'+i+'">✕</button></div>'}).join('')+'<label>Nuova sotto-voce</label><input id="ns" placeholder="es. Gas"><button class="btn s" id="as">Aggiungi sotto-voce</button></div><div class="card"><h2>'+(n==='Debiti'?'Creditori':'Fornitori')+'</h2>'+(fl.length?fl.map(function(f){return'<div class="row tap" data-fe="'+f.id+'"><span style="display:flex;align-items:center">'+(f.l?'<img class="lg" src="'+f.l+'">':'')+'<span>'+esc(f.n)+'<div class="mu">'+esc([f.m,f.s].filter(Boolean).join(' · '))+(f.k?'<br>Contratto '+esc(f.k):'')+(f.e?'<br>'+ex(f.e):'')+'</div></span></span></div>'}).join(''):'<div class="mu">Nessun '+(n==='Debiti'?'creditore':'fornitore')+'.</div>')+'<button class="btn s" id="af">'+(n==='Debiti'?'Aggiungi creditore':'Aggiungi fornitore')+'</button></div>'}
 function catOpts(t){if(t==='e')return INC.map(function(c){return'<option>'+c+'</option>'}).join('');var o='';for(var g in G){o+='<optgroup label="'+g+'">'+G[g].map(function(c){return'<option>'+c+'</option>'}).join('')+'</optgroup>'}return o}
 function renderAdd(){
  $('#v-add').innerHTML='<div class="card"><h2>Nuovo movimento</h2><label>Tipo</label><select id="t"><option value="s">Spesa</option><option value="e">Entrata</option></select><label>Importo (€)</label><input id="a" inputmode="decimal" placeholder="0,00"><label>Categoria</label><select id="c">'+catOpts('s')+'</select><div id="sf"></div><div id="ctf"></div><div id="dtf"></div><div id="ff"></div><label>Data</label><input id="d" type="date" value="'+today()+'"><label>Nota (facoltativa)</label><input id="n" placeholder="es. Esselunga"><button class="btn" id="sv">Salva</button></div>';
 }
 function spentBy(n){return sum(monthItems(cur).filter(function(i){return i.t!=='e'&&i.c===n}))}
 function renderVoci(){var h='';
- if(ui.fo){var f=ui.fo,ss=db.sub[ui.cat]||[];
-  h='<div class="card"><h2>'+(f.id?'Modifica':'Nuovo')+' fornitore · '+esc(ui.cat)+'</h2><div style="display:flex;align-items:center;margin-top:8px"><img id="fo-img" class="'+(f.l?'lg':'hid')+'" src="'+(f.l||'')+'"><button class="btn s" id="pl" style="margin:0;width:auto;padding:10px 16px">Logo</button></div><input type="file" id="fo-l" accept="image/*" class="hid">'
-  +'<label>Fornitore</label><input id="fo-n" placeholder="es. Alperia" value="'+esc(f.n)+'">'
-  +'<label>Tipologia di merce</label><input id="fo-m" placeholder="es. Gas, Energia, Alimentari" value="'+esc(f.m)+'">'
+ if(ui.fo){var f=ui.fo,ss=db.sub[ui.cat]||[],cr=ui.cat==='Debiti';
+  h='<div class="card"><h2>'+(f.id?'Modifica':'Nuovo')+(cr?' creditore · ':' fornitore · ')+esc(ui.cat)+'</h2><div style="display:flex;align-items:center;margin-top:8px"><img id="fo-img" class="'+(f.l?'lg':'hid')+'" src="'+(f.l||'')+'"><button class="btn s" id="pl" style="margin:0;width:auto;padding:10px 16px">Logo</button></div><input type="file" id="fo-l" accept="image/*" class="hid">'
+  +'<label>'+(cr?'Creditore':'Fornitore')+'</label><input id="fo-n" placeholder="'+(cr?'es. Findomestic':'es. Alperia')+'" value="'+esc(f.n)+'">'
+  +'<label>'+(cr?'Tipo di debito':'Tipologia di merce')+'</label><input id="fo-m" placeholder="'+(cr?'es. Credito al consumo, Prestito':'es. Gas, Energia, Alimentari')+'" value="'+esc(f.m)+'">'
   +(ss.length?'<label>Sotto-voce</label><select id="fo-s"><option value="">—</option>'+ss.map(function(s){return'<option'+(f.s===s?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select>':'')
-  +'<label>Numero contratto</label><input id="fo-k" value="'+esc(f.k)+'">'
-  +'<label>Scadenza contratto</label><input id="fo-e" type="date" value="'+esc(f.e)+'">'
-  +'<button class="btn" id="fsv">Salva fornitore</button>'+(f.id?'<button class="btn d" id="fd">Elimina fornitore</button>':'')+'<button class="btn s" id="fc">Annulla</button></div>';
+  +'<label>'+(cr?'Numero pratica / contratto':'Numero contratto')+'</label><input id="fo-k" value="'+esc(f.k)+'">'
+  +'<label>'+(cr?'Ultima rata / scadenza':'Scadenza contratto')+'</label><input id="fo-e" type="date" value="'+esc(f.e)+'">'
+  +'<button class="btn" id="fsv">'+(cr?'Salva creditore':'Salva fornitore')+'</button>'+(f.id?'<button class="btn d" id="fd">'+(cr?'Elimina creditore':'Elimina fornitore')+'</button>':'')+'<button class="btn s" id="fc">Annulla</button></div>';
   $('#v-voci').innerHTML=h;return}
  if(ui.cat){var n=ui.cat,isE=INC.indexOf(n)>=0;
   h+='<div class="card"><h2>'+esc(n)+'</h2><label style="margin-top:0">Colore</label><div style="margin-top:12px">'+PAL.map(function(c){return'<button class="sw'+(ui.pick===c?' on':'')+'" data-sw="'+c+'" style="background:'+c+'"></button>'}).join('')+'<button class="sw'+(!ui.pick?' on':'')+'" data-sw="" style="background:none;border:1px solid var(--bd)"></button></div>';
@@ -356,15 +366,15 @@ document.addEventListener('click',function(e){
  if(t.id==='sf-ics')return icsSf();
  if(t.id==='sf-del'){if(confirm('Eliminare la sfida?')){db.sfide=db.sfide.filter(function(x){return x.id!=ui.sc.id});save();ui.sc=null;renderDati()}return}
  if(d.xc!==undefined){ui.xc[d.xc]=!ui.xc[d.xc];return renderMese()}
- if(t.id==='co-add'){ui.co={k:'mutuo',v:'Casa',n:'',i:'',f:'',p:'',r:'',rt:'',c:'',nr:'',no:''};renderContratti();return window.scrollTo(0,0)}
- if(d.co){var x0=coGet(d.co);if(x0){ui.co={id:x0.id,k:x0.k,v:x0.v,n:x0.n,i:x0.i,f:x0.f,p:dv(x0.p),r:dv(x0.r),rt:dv(x0.rt),c:x0.c||'',nr:x0.nr||'',no:x0.no||''};renderContratti();window.scrollTo(0,0)}return}
+ if(t.id==='co-add'){ui.co={k:'mutuo',v:'Casa',n:'',i:'',f:'',p:'',r:'',rt:'',c:'',nr:'',no:'',bk:''};renderContratti();return window.scrollTo(0,0)}
+ if(d.co){var x0=coGet(d.co);if(x0){ui.co={id:x0.id,k:x0.k,v:x0.v,n:x0.n,i:x0.i,f:x0.f,p:dv(x0.p),r:dv(x0.r),rt:dv(x0.rt),c:x0.c||'',nr:x0.nr||'',no:x0.no||'',bk:x0.bk||''};renderContratti();window.scrollTo(0,0)}return}
  if(d.ck){capCo();ui.co.k=d.ck;return renderContratti()}
  if(t.id==='co-cancel'){ui.co=null;return renderContratti()}
  if(t.id==='co-save')return saveCo();
  if(t.id==='co-del'){if(confirm('Eliminare il contratto?')){db.contr=db.contr.filter(function(x){return x.id!=ui.co.id});save();ui.co=null;renderContratti()}return}
  if(d.dtf!==undefined){ui.dt=d.dtf==='1';return fillDT()}
  if(d.dtq!==undefined){ui.q=+d.dtq;return fillDT()}
- if(d.dt){var it0=db.items.filter(function(i){return i.id==d.dt})[0];if(it0&&it0.c==='Casa'&&!it0.dt&&!(it0.ip>0))return toast('Per le rate del mutuo inserisci capitale e interessi da + Spesa');if(it0&&it0.c==='Bambini'&&!it0.dt){var nm0=prompt('Nome dell’alunno?',db.lastAl||'');if(!nm0||!nm0.trim())return;it0.al=nm0.trim();db.lastAl=it0.al}if(it0)it0.dt=it0.dt?0:1;save();renderMese();return toast('Aggiornato ✓')}
+ if(d.dt){var it0=db.items.filter(function(i){return i.id==d.dt})[0];if(it0&&it0.c==='Casa'&&!it0.dt&&!(it0.ip>0))return toast('Per le rate del mutuo inserisci capitale e interessi da + Spesa');if(it0&&it0.c==='Famiglia'&&it0.s!=='Hanan'&&!it0.dt){var nm0=prompt('Nome dell’alunno?',db.lastAl||'');if(!nm0||!nm0.trim())return;it0.al=nm0.trim();db.lastAl=it0.al}if(it0)it0.dt=it0.dt?0:1;save();renderMese();return toast('Aggiornato ✓')}
  if(t.id==='mn'){document.body.classList.add('mo');return}
  if(t.id==='bk'){document.body.classList.remove('mo');return}
  if(d.vm){vm=d.vm;return renderMese()}
@@ -376,8 +386,8 @@ document.addEventListener('click',function(e){
  if(d.fe){cap();ui.fo=JSON.parse(JSON.stringify(db.forn.filter(function(f){return f.id==d.fe})[0]));renderVoci();return window.scrollTo(0,0)}
  if(t.id==='fc'){ui.fo=null;return renderVoci()}
  if(t.id==='pl')return $('#fo-l').click();
- if(t.id==='fd'){if(confirm('Eliminare il fornitore?')){db.forn=db.forn.filter(function(f){return f.id!=ui.fo.id});save();ui.fo=null;renderVoci()}return}
- if(t.id==='fsv'){var nm=$('#fo-n').value.trim();if(!nm)return toast('Scrivi il nome del fornitore');var o2={id:ui.fo.id||Date.now(),n:nm,m:$('#fo-m').value.trim(),c:ui.cat,s:gv('fo-s'),k:$('#fo-k').value.trim(),e:$('#fo-e').value,l:ui.fo.l||''};if(ui.fo.id)db.forn=db.forn.map(function(f){return f.id==o2.id?o2:f});else db.forn.push(o2);save();ui.fo=null;renderVoci();return toast('Fornitore salvato ✓')}
+ if(t.id==='fd'){if(confirm(ui.cat==='Debiti'?'Eliminare il creditore?':'Eliminare il fornitore?')){db.forn=db.forn.filter(function(f){return f.id!=ui.fo.id});save();ui.fo=null;renderVoci()}return}
+ if(t.id==='fsv'){var nm=$('#fo-n').value.trim();if(!nm)return toast(ui.cat==='Debiti'?'Scrivi il nome del creditore':'Scrivi il nome del fornitore');var o2={id:ui.fo.id||Date.now(),n:nm,m:$('#fo-m').value.trim(),c:ui.cat,s:gv('fo-s'),k:$('#fo-k').value.trim(),e:$('#fo-e').value,l:ui.fo.l||''};if(ui.fo.id)db.forn=db.forn.map(function(f){return f.id==o2.id?o2:f});else db.forn.push(o2);save();ui.fo=null;renderVoci();return toast(ui.cat==='Debiti'?'Creditore salvato ✓':'Fornitore salvato ✓')}
  if(d.cat){ui.cat=d.cat;ui.pick=cc(d.cat);ui.bud=cb(d.cat)?String(cb(d.cat)).replace('.',','):'';renderVoci();return window.scrollTo(0,0)}
  if(d.sw!==undefined){ui.bud=$('#bb')?$('#bb').value:ui.bud;ui.pick=d.sw;return renderVoci()}
  if(t.id==='cb2'){ui.cat=null;return renderVoci()}
@@ -386,8 +396,8 @@ document.addEventListener('click',function(e){
  if(d.del){if(confirm('Eliminare questo movimento?')){db.items=db.items.filter(function(i){return i.id!=d.del});save();renderMese()}return}
  if(t.id==='pdf'){var its=monthItems(cur);if(!its.length)return toast('Nessun movimento da stampare');dl('Spese_'+cur+'.pdf','application/pdf',makePDF(cur,its))}
  if(t.id==='pdfy'){var ia=db.items.filter(function(i){return i.d.indexOf(cy)===0});if(!ia.length)return toast('Nessun movimento da stampare');dl('Spese_'+cy+'.pdf','application/pdf',makePDF(cy,ia))}
- if(t.id==='sv'){if(gv('t')!=='e'&&gv('c')==='Bambini'&&ui.dt&&!ui.al.trim())return toast('Scrivi il nome dell’alunno');if(gv('t')!=='e'&&gv('c')==='Casa'&&ui.dt){if(!ui.q)return toast('Scegli l’intestazione del mutuo');if(!(pn(ui.it)>0))return toast('Inserisci gli interessi della rata')}var a=parseFloat($('#a').value.replace(',','.')),dt=$('#d').value;if(!(a>0))return toast('Inserisci un importo valido');if(!dt)return toast('Scegli la data');
-  db.items.push({id:Date.now(),t:$('#t').value==='e'?'e':'s',d:dt,c:$('#c').value,a:Math.round(a*100)/100,n:$('#n').value.trim(),s:gv('s'),f:gv('f'),fn:fnm(),ct:+gv('ct')||0,dt:(gv('t')!=='e'&&isDT(gv('c'))&&ui.dt)?1:0});var li=db.items[db.items.length-1];if(li.dt&&li.c==='Casa'){li.q=ui.q;li.cp=Math.round(pn(ui.cp)*100)/100;li.ip=Math.round(pn(ui.it)*100)/100}if(li.dt&&li.c==='Bambini'){li.al=ui.al.trim();db.lastAl=li.al}save();$('#a').value='';ui.dt=false;ui.q=0;ui.cp='';ui.it='';fillSF();$('#n').value='';cur=dt.slice(0,7);toast('Salvata ✓')}
+ if(t.id==='sv'){if(gv('t')!=='e'&&gv('c')==='Famiglia'&&isDT('Famiglia',gv('s'))&&ui.dt&&!ui.al.trim())return toast('Scrivi il nome dell’alunno');if(gv('t')!=='e'&&gv('c')==='Casa'&&ui.dt){if(!ui.q)return toast('Scegli l’intestazione del mutuo');if(!(pn(ui.it)>0))return toast('Inserisci gli interessi della rata')}var a=parseFloat($('#a').value.replace(',','.')),dt=$('#d').value;if(!(a>0))return toast('Inserisci un importo valido');if(!dt)return toast('Scegli la data');
+  db.items.push({id:Date.now(),t:$('#t').value==='e'?'e':'s',d:dt,c:$('#c').value,a:Math.round(a*100)/100,n:$('#n').value.trim(),s:gv('s'),f:gv('f'),fn:fnm(),ct:+gv('ct')||0,dt:(gv('t')!=='e'&&isDT(gv('c'),gv('s'))&&ui.dt)?1:0});var li=db.items[db.items.length-1];if(li.dt&&li.c==='Casa'){li.q=ui.q;li.cp=Math.round(pn(ui.cp)*100)/100;li.ip=Math.round(pn(ui.it)*100)/100}if(li.dt&&li.c==='Famiglia'){li.al=ui.al.trim();db.lastAl=li.al}save();$('#a').value='';ui.dt=false;ui.q=0;ui.cp='';ui.it='';fillSF();$('#n').value='';cur=dt.slice(0,7);toast('Salvata ✓')}
  if(t.id==='ex'){var s=JSON.stringify(db),b=new Uint8Array(new TextEncoder().encode(s));dl('backup_spese_'+today()+'.json','application/json',b)}
  if(t.id==='im')$('#fi').click();
  if(t.id==='sd'){var base=Date.now();SEED.forEach(function(r,i){db.items.push({id:base+i,d:r[0],c:r[1],a:r[2],n:'da Excel'})});db.seeded=true;save();renderDati();toast('Storico importato ('+SEED.length+' voci)')}
@@ -400,7 +410,7 @@ document.addEventListener('change',function(e){
  if(e.target.id==='d'&&$('#ctp'))return autoCasa(true);
  if(e.target.id==='t'){$('#c').innerHTML=catOpts(e.target.value);fillSF();return}
  if(e.target.id==='c')return fillSF();
- if(e.target.id==='s')return fillF();
+ if(e.target.id==='s'){fillDT();return fillF()}
  if(e.target.id==='fo-l'){var f2=e.target.files[0];if(!f2)return;var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var cv=document.createElement('canvas'),sc=Math.min(1,160/Math.max(im.width,im.height));cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);ui.fo.l=cv.toDataURL('image/png');$('#fo-img').src=ui.fo.l;$('#fo-img').className='lg'};im.src=rd.result};rd.readAsDataURL(f2);e.target.value='';return}
  if(e.target.id!=='fi')return;var f=e.target.files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){try{var x=JSON.parse(r.result);if(!x.items)throw 0;if(confirm('Sostituire i dati attuali con il backup ('+x.items.length+' spese)?')){db=x;fix();save();renderDati();toast('Backup ripristinato')}}catch(er){toast('File non valido')}};r.readAsText(f);e.target.value='';
