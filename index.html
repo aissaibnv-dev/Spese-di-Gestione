@@ -28,6 +28,7 @@ body.mo #dr{transform:none}
 .lg{width:38px;height:38px;border-radius:8px;object-fit:contain;margin-right:12px;background:var(--bar);flex:none}
 .card{padding:0 0 28px;margin:0 0 28px;border-bottom:1px solid var(--bd)}
 .card:last-child{border:0}
+@media(min-width:760px){body{max-width:720px;margin:0 auto}.top{padding-left:calc((100vw - 720px)/2 + 16px)}}
 .chip{background:none;border:1px solid var(--bd);border-radius:999px;padding:7px 13px;margin:0 6px 8px 0;font-size:13px;color:var(--mu)}
 .chip.on{background:var(--tx);border-color:var(--tx);color:var(--bg)}
 h2{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.14em;color:var(--mu);margin:0 0 16px}
@@ -214,6 +215,66 @@ function renderCred(){var h='';
   h+='<div class="card"><h2>Creditori ('+db.cred.length+')</h2>'+L.map(function(c){var k=crCalc(c);return'<div class="row tap" data-cr="'+c.id+'"><span>'+esc(c.n)+'<div class="mu">'+(c.t==='s'?'Società':'Persona')+' · prestato '+eur(k.p)+' · restituito '+eur(k.r)+(k.res>0&&c.sc?'<br>'+crDue(c.sc):'')+'</div></span><span style="font-weight:600'+(k.res<=0?';color:var(--gr)':'')+'">'+(k.res>0?eur(k.res):'saldato ✓')+'</span></div>'}).join('')+'</div>'}
  h+='<button class="btn" id="cr-add">Aggiungi creditore</button>';
  $('#v-creditori').innerHTML=h}
+
+/* ---- Esportazione Excel (.xlsx) senza librerie ---- */
+var CRCT=(function(){var t=[],c;for(var n=0;n<256;n++){c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipS(files){var enc=new TextEncoder(),parts=[],cd=[],off=0,n=new Date(),dd=((n.getFullYear()-1980)<<9)|((n.getMonth()+1)<<5)|n.getDate(),tm=(n.getHours()<<11)|(n.getMinutes()<<5)|(n.getSeconds()>>1);
+ files.forEach(function(f){var nm=enc.encode(f.n),d=enc.encode(f.d),cr=crc32(d),h=new DataView(new ArrayBuffer(30)),g=new DataView(new ArrayBuffer(46));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,tm,true);h.setUint16(12,dd,true);h.setUint32(14,cr,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+  g.setUint32(0,0x02014b50,true);g.setUint16(4,20,true);g.setUint16(6,20,true);g.setUint16(8,0x0800,true);g.setUint16(10,0,true);g.setUint16(12,tm,true);g.setUint16(14,dd,true);g.setUint32(16,cr,true);g.setUint32(20,d.length,true);g.setUint32(24,d.length,true);g.setUint16(28,nm.length,true);g.setUint32(42,off,true);
+  parts.push(new Uint8Array(h.buffer),nm,d);cd.push(new Uint8Array(g.buffer),nm);off+=30+nm.length+d.length});
+ var cl=0;cd.forEach(function(b){cl+=b.length});var e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+ var all=parts.concat(cd,[new Uint8Array(e.buffer)]),tot=0;all.forEach(function(b){tot+=b.length});var out=new Uint8Array(tot),p=0;all.forEach(function(b){out.set(b,p);p+=b.length});return out}
+function xe(t){return String(t).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function cn(n){var s='';n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+function xd(d){return Math.round((Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))-Date.UTC(1899,11,30))/864e5)}
+var xt=function(v,s){return{t:'s',v:v==null?'':v,s:s||0}},xn=function(v,s){return{t:'n',v:v,s:s||0}},xdt=function(v){return v?{t:'d',v:v,s:2}:null},xm=function(v,s){return{t:'n',v:v,s:s||3}},xf=function(f,v,s){return{t:'f',f:f,v:v,s:s||3}},xh=function(v){return{t:'s',v:v,s:1}};
+function shXml(sh){var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"'+(sh.first?' tabSelected="1"':'')+'>'+(sh.freeze?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':'')+'</sheetView></sheetViews><cols>'+sh.w.map(function(w,i){return'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join('')+'</cols><sheetData>';
+ sh.rows.forEach(function(r,ri){x+='<row r="'+(ri+1)+'">';r.forEach(function(c,ci){if(c==null||(c.t==='s'&&c.v===''))return;var ref=cn(ci)+(ri+1),st=c.s?' s="'+c.s+'"':'';
+  if(c.t==='s')x+='<c r="'+ref+'"'+st+' t="inlineStr"><is><t xml:space="preserve">'+xe(c.v)+'</t></is></c>';
+  else if(c.t==='f')x+='<c r="'+ref+'"'+st+'><f>'+xe(c.f)+'</f><v>'+c.v+'</v></c>';
+  else x+='<c r="'+ref+'"'+st+'><v>'+(c.t==='d'?xd(c.v):c.v)+'</v></c>'});x+='</row>'});
+ return x+'</sheetData>'+(sh.filter?'<autoFilter ref="A1:'+cn(sh.w.length-1)+sh.rows.length+'"/>':'')+'</worksheet>'}
+function xRiep(y,its){var rows=[],mo=function(i){return+i.d.slice(5,7)-1},ord=[];for(var g in G)ord=ord.concat(G[g]);
+ function blocco(titolo,list,tipo){var cats=list.filter(function(c){return its.some(function(i){return(tipo==='e')===(i.t==='e')&&i.c===c})});its.forEach(function(i){if((tipo==='e')===(i.t==='e')&&cats.indexOf(i.c)<0)cats.push(i.c)});
+  var h=[xh(titolo)];for(var k=0;k<12;k++)h.push(xh(MESI[k].slice(0,3)));h.push(xh('Totale'));rows.push(h);var a=rows.length+1,tm=[];for(var k=0;k<12;k++)tm.push(0);
+  cats.forEach(function(c){var r=[xt(c)],t=0;for(var k=0;k<12;k++){var v=r2(its.filter(function(i){return(tipo==='e')===(i.t==='e')&&i.c===c&&mo(i)===k}).reduce(function(s,i){return s+i.a},0));tm[k]+=v;t+=v;r.push(v?xm(v):null)}var rn=rows.length+1;r.push(xf('SUM(B'+rn+':M'+rn+')',r2(t),3));rows.push(r)});
+  var b=rows.length,tr=rows.length+1,r=[xt('Totale '+(tipo==='e'?'entrate':'spese'),4)],gt=0;for(var k=0;k<12;k++){var col=cn(k+1);gt+=tm[k];r.push(xf(b>=a?'SUM('+col+a+':'+col+b+')':'0',r2(tm[k]),5))}r.push(xf(b>=a?'SUM(N'+a+':N'+b+')':'0',r2(gt),5));rows.push(r);return{row:tr,tm:tm,gt:gt}}
+ var sp=blocco('Spese per voce',ord,'s');rows.push([]);var en=blocco('Entrate per voce',INC,'e');rows.push([]);
+ var sr=[xt('Saldo (entrate − spese)',4)];for(var k=0;k<12;k++){var col=cn(k+1);sr.push(xf(col+en.row+'-'+col+sp.row,r2(en.tm[k]-sp.tm[k]),5))}sr.push(xf('N'+en.row+'-N'+sp.row,r2(en.gt-sp.gt),5));rows.push(sr);
+ return{name:'Riepilogo '+y,w:[28,11,11,11,11,11,11,11,11,11,11,11,11,13],rows:rows}}
+function xDetr(years){var rows=[[xh('Anno'),xh('Voce'),xh('N. spese'),xh('Spese detraibili'),xh('Franchigia / limite'),xh('Base detraibile'),xh('Rimborso atteso (19%)')]];
+ years.forEach(function(y){var its=db.items.filter(function(i){return i.d.slice(0,4)===y}),c=dtCalc(its),u=dtBus(its),m=dtCasa(its),sc=dtScuola(its),a=rows.length+1;
+  if(c.l.length)rows.push([xn(+y),xt('Spese sanitarie'),xn(c.l.length),xm(c.tot),xm(FR),xm(c.base),xm(c.det)]);
+  if(u.l.length)rows.push([xn(+y),xt('Abbonamenti trasporto pubblico'),xn(u.l.length),xm(u.tot),xm(250),xm(u.base),xm(u.det)]);
+  if(m.l.length)rows.push([xn(+y),xt('Interessi mutuo prima casa (quota '+m.q+'%)'),xn(m.l.length),xm(m.share),xm(m.limit),xm(m.base),xm(m.det)]);
+  sc.g.forEach(function(g){rows.push([xn(+y),xt('Spese scolastiche · '+g.n),xn(g.k),xm(g.tot),xm(1000),xm(g.base),xm(g.det)])});
+  var b=rows.length;if(b>=a){var tt=0;for(var q=a-1;q<b;q++)tt+=rows[q][6].v;rows.push([xn(+y,4),xt('Totale rimborso atteso',4),null,null,null,null,xf('SUM(G'+a+':G'+b+')',r2(tt),5)])}});
+ if(rows.length<2)return null;rows.push([]);rows.push([xt('Importi indicativi: per il 730 fanno fede documenti e certificazioni.')]);return{name:'Detrazioni 730',w:[8,44,10,18,18,16,22],rows:rows,freeze:1}}
+function exportXlsx(){
+ var its=db.items.slice().sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}),sheets=[];
+ var mv=[[xh('Data'),xh('Tipo'),xh('Voce'),xh('Sotto-voce'),xh('Fornitore'),xh('Nota'),xh('Importo'),xh('Detraibile 730'),xh('Alunno'),xh('Contratto')]];
+ its.forEach(function(i){var ct=i.ct&&coGet(i.ct)?coGet(i.ct).n:'';mv.push([xdt(i.d),xt(i.t==='e'?'Entrata':'Spesa'),xt(i.c),xt(i.s||''),xt(i.fn||''),xt(i.n||''),xm(i.a),xt(i.t!=='e'&&isDT(i.c,i.s)?(i.dt?'Sì':'No'):''),xt(i.al||''),xt(ct)])});
+ sheets.push({name:'Movimenti',w:[12,10,18,20,26,34,14,15,14,24],rows:mv,freeze:1,filter:1});
+ var years=[];its.forEach(function(i){var y=i.d.slice(0,4);if(years.indexOf(y)<0)years.push(y)});years.sort();
+ years.forEach(function(y){sheets.push(xRiep(y,its.filter(function(i){return i.d.slice(0,4)===y})))});
+ var dt=xDetr(years);if(dt)sheets.push(dt);
+ if(db.contr.length){var r=[[xh('Nome'),xh('Tipo'),xh('Voce'),xh('Inizio'),xh('Fine'),xh('Capitale'),xh('Tasso %'),xh('Rata mensile'),xh('Controparte'),xh('Numero contratto')]];
+  db.contr.forEach(function(c){r.push([xt(c.n),xt(CK[c.k]),xt(c.v),xdt(c.i),xdt(c.f),c.k==='mutuo'?xm(c.p):null,c.k==='mutuo'?xn(c.r):null,c.k==='mutuo'?xm(r2(coRata(c))):null,xt(c.c||''),xt(c.nr||'')])});
+  sheets.push({name:'Contratti',w:[26,16,16,12,12,14,10,14,22,18],rows:r,freeze:1})}
+ if(db.cred.length){var r=[[xh('Nome'),xh('Tipo'),xh('Prestato'),xh('Restituito'),xh('Residuo'),xh('Da restituire entro'),xh('Note')]],q=[[xh('Creditore'),xh('Data'),xh('Movimento'),xh('Importo'),xh('Nota')]];
+  db.cred.forEach(function(c){var k=crCalc(c),n=r.length+1;r.push([xt(c.n),xt(c.t==='s'?'Società':'Persona'),xm(k.p),xm(k.r),xf('C'+n+'-D'+n,k.res,3),xdt(c.sc),xt(c.no||'')]);(c.mv||[]).slice().sort(function(a,b){return a.d.localeCompare(b.d)}).forEach(function(m){q.push([xt(c.n),xdt(m.d),xt(m.k==='r'?'Restituzione':'Prestito'),xm(m.a),xt(m.n||'')])})});
+  sheets.push({name:'Creditori',w:[26,10,14,14,14,20,30],rows:r,freeze:1});sheets.push({name:'Mov. creditori',w:[26,12,16,14,30],rows:q,freeze:1,filter:1})}
+ sheets[0].first=1;
+ var NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',files=[
+  {n:'[Content_Types].xml',d:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map(function(s,i){return'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'}).join('')+'</Types>'},
+  {n:'_rels/.rels',d:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+  {n:'xl/workbook.xml',d:H+'<workbook '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map(function(s,i){return'<sheet name="'+xe(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'}).join('')+'</sheets></workbook>'},
+  {n:'xl/_rels/workbook.xml.rels',d:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map(function(s,i){return'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'}).join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+  {n:'xl/styles.xml',d:H+'<styleSheet '+NS+'><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00 &quot;€&quot;"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F0EC"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="165" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'}];
+ sheets.forEach(function(sh,i){files.push({n:'xl/worksheets/sheet'+(i+1)+'.xml',d:shXml(sh)})});
+ dl('spese_'+today()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',zipS(files))}
 var FR=129.11;
 var CK={mutuo:'Mutuo',altro:'Altro contratto'};
 function r2(x){return Math.round(x*100)/100}
@@ -347,16 +408,17 @@ function renderVoci(){var h='';
  $('#v-voci').innerHTML=h}
 function renderDati(){
  if(ui.sc)return renderSfEditor();
- var h=sfListCard()+'<div class="card"><h2>Backup</h2><div class="mu">I dati restano solo su questo telefono. Fai ogni tanto un backup e salvalo nell\'app File.</div><button class="btn s" id="ex">Esporta backup (.json)</button><button class="btn s" id="im">Importa backup</button><input type="file" id="fi" accept=".json,application/json" class="hid"></div>';
+ var h=sfListCard()+'<div class="card"><h2>Backup</h2><div class="mu">I dati restano solo su questo dispositivo. Fai ogni tanto un backup (.json) e salvalo al sicuro. Il file Excel serve per leggere e analizzare i dati, non per ripristinarli.</div><button class="btn s" id="ex">Esporta backup (.json)</button><button class="btn s" id="xl">Esporta in Excel (.xlsx)</button><button class="btn s" id="im">Importa backup</button><input type="file" id="fi" accept=".json,application/json" class="hid"></div>';
  if(!db.seeded&&SEED.length)h+='<div class="card"><h2>Storico</h2><div class="mu">Carica le spese di gennaio–novembre dal tuo foglio “Bilancio 2026” (totali mensili per categoria).</div><button class="btn s" id="sd">Importa storico 2026 dal foglio</button></div>';
  h+='<div class="card"><button class="btn d" id="rs">Cancella tutti i dati</button></div><div class="mu" style="text-align:center">'+db.items.length+' movimenti registrati</div>';
  $('#v-dati').innerHTML=h;
 }
 function tab(t){['mese','add','voci','contratti','creditori','dati'].forEach(function(x){$('#v-'+x).className=x===t?'':'hid'});document.querySelectorAll('#dr button').forEach(function(b){b.className=b.dataset.t===t?'on':''});$('#tt').textContent={mese:'Mese',add:'Nuova spesa',voci:'Voci',contratti:'Contratti',creditori:'Creditori',dati:'Dati'}[t];document.body.classList.remove('mo');if(t==='add'){renderAdd();fillSF()}if(t==='mese')renderMese();if(t==='voci')renderVoci();if(t==='contratti')renderContratti();if(t==='creditori')renderCred();if(t==='dati')renderDati();window.scrollTo(0,0)}
 
+function askText(msg,def,cb){var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99;padding:20px';o.innerHTML='<div style="background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:14px;padding:20px;width:100%;max-width:340px"><div style="margin-bottom:12px">'+esc(msg)+'</div><input id="ask-i" value="'+esc(def)+'"><button class="btn" id="ask-ok">OK</button><button class="btn s" id="ask-no">Annulla</button></div>';document.body.appendChild(o);var i=o.querySelector('#ask-i');i.focus();i.select();var done=function(v){o.remove();cb(v)};o.querySelector('#ask-ok').onclick=function(){done(i.value)};o.querySelector('#ask-no').onclick=function(){done(null)};i.onkeydown=function(e){if(e.key==='Enter')done(i.value);if(e.key==='Escape')done(null)}}
 function dl(name,type,bytes){
  var blob=new Blob([bytes],{type:type});
- try{var f=new File([blob],name,{type:type});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}}catch(e){}
+ try{var f=new File([blob],name,{type:type});if(!/Electron/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}}catch(e){}
  var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
  setTimeout(function(){URL.revokeObjectURL(u)},60000);toast('File pronto: controlla i Download');
 }
@@ -400,6 +462,7 @@ function makePDF(k,its){
 document.addEventListener('click',function(e){
  var t=e.target.closest('[data-t],[data-m],[data-del],[data-cat],[data-sw],[data-vm],[data-y],[data-gm],[data-fe],[data-dt],[data-co],[data-xc],[data-sfe],[data-sk],[data-wd],[data-sxc],[data-sp],[data-cr],[data-cdm],button')||e.target,d=t.dataset||{};
  if(d.t)return tab(d.t);
+ if(t.id==='xl')return exportXlsx();
  if(t.id==='cr-add'){ui.cn={n:'',t:'p',tel:'',sc:'',no:'',a:'',d:today()};renderCred();return window.scrollTo(0,0)}
  if(d.cr){ui.cd=d.cr;ui.cm={k:'p'};renderCred();return window.scrollTo(0,0)}
  if(d.crt){capCr();ui.cn.t=d.crt;return renderCred()}
@@ -430,7 +493,7 @@ document.addEventListener('click',function(e){
  if(t.id==='co-del'){if(confirm('Eliminare il contratto?')){db.contr=db.contr.filter(function(x){return x.id!=ui.co.id});save();ui.co=null;renderContratti()}return}
  if(d.dtf!==undefined){ui.dt=d.dtf==='1';return fillDT()}
  if(d.dtq!==undefined){ui.q=+d.dtq;return fillDT()}
- if(d.dt){var it0=db.items.filter(function(i){return i.id==d.dt})[0];if(it0&&it0.c==='Casa'&&!it0.dt&&!(it0.ip>0))return toast('Per le rate del mutuo inserisci capitale e interessi da + Spesa');if(it0&&it0.c==='Famiglia'&&it0.s!=='Hanan'&&!it0.dt){var nm0=prompt('Nome dell’alunno?',db.lastAl||'');if(!nm0||!nm0.trim())return;it0.al=nm0.trim();db.lastAl=it0.al}if(it0)it0.dt=it0.dt?0:1;save();renderMese();return toast('Aggiornato ✓')}
+ if(d.dt){var it0=db.items.filter(function(i){return i.id==d.dt})[0];if(it0&&it0.c==='Casa'&&!it0.dt&&!(it0.ip>0))return toast('Per le rate del mutuo inserisci capitale e interessi da + Spesa');if(it0&&it0.c==='Famiglia'&&it0.s!=='Hanan'&&!it0.dt)return askText('Nome dell’alunno?',db.lastAl||'',function(nm){if(!nm||!nm.trim())return;it0.al=nm.trim();db.lastAl=it0.al;it0.dt=1;save();renderMese();toast('Aggiornato ✓')});if(it0)it0.dt=it0.dt?0:1;save();renderMese();return toast('Aggiornato ✓')}
  if(t.id==='mn'){document.body.classList.add('mo');return}
  if(t.id==='bk'){document.body.classList.remove('mo');return}
  if(d.vm){vm=d.vm;return renderMese()}
