@@ -343,6 +343,52 @@ function chartHtml(list,tot,en){if(!(tot>0)||!list.length)return'';var data=char
  data.forEach(function(x){var len=x.v/tot*C,g=data.length>1?Math.min(1.5,len*0.5):0,dl=Math.max(0,len-g);s+='<circle cx="110" cy="110" r="'+R+'" fill="none" stroke-width="26" stroke="'+x.c+'" stroke-dasharray="'+dl.toFixed(2)+' '+(C-dl).toFixed(2)+'" stroke-dashoffset="'+(-acc).toFixed(2)+'" transform="rotate(-90 110 110)"/>';acc+=len});
  s+='<text x="110" y="100" text-anchor="middle" style="fill:var(--mu);font-size:11px">Speso</text><text x="110" y="123" text-anchor="middle" style="fill:var(--tx);font-size:19px;font-weight:600">'+eur(tot)+'</text>'+(en>0?'<text x="110" y="143" text-anchor="middle" style="fill:var(--gr);font-size:11px">+ '+eur(en)+' entrate</text>':'')+'</svg>';
  return s+'<div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:22px;font-size:13px">'+data.map(function(x){var p=Math.round(x.p);return'<span><i class="dot" style="background:'+x.c+'"></i>'+esc(x.n)+' <span class="mu">'+(p<1?'<1':p)+'%</span></span>'}).join('')+'</div>'}
+
+/* ---- icone vettoriali per i PDF (griglia 12x12, tratto sottile) ---- */
+var IC={casa:'M1 6 L6 11 L11 6;M2.5 5 L2.5 1 L9.5 1 L9.5 5;R5 1 2 3.5',
+ bolletta:'M7 11.5 L2.6 6.3 L5.6 6.3 L4.8 0.5 L9.4 6.6 L6.4 6.6 Z',
+ condominio:'R2.5 0.8 7 10.4;R4 8 1.4 1.4;R6.6 8 1.4 1.4;R4 5.2 1.4 1.4;R6.6 5.2 1.4 1.4;R5 0.8 2 2.4',
+ accessori:'M3 5.2 L9 5.2 L7.6 10.8 L4.4 10.8 Z;M6 5.2 L6 1.8;M3.8 1.2 L8.2 1.2',
+ spesa:'M0.8 6 L11.2 6 L9.6 1.4 L2.4 1.4 Z;M3.4 6 L5.4 10.4;M8.6 6 L6.6 10.4',
+ ristorante:'M3 11 L3 1;M1.4 11 L1.4 8 B1.4 7 4.6 7 4.6 8 L4.6 11;M9 1 L9 11 B11.2 9.6 11.2 6.2 9 5.6',
+ caffe:'M1.8 9 L1.8 5 B1.8 2 3.8 1.6 5.4 1.6 B7 1.6 9 2 9 5 L9 9 Z;M9 8 B11.6 8 11.6 4.6 9 4.6;M3.6 11.2 L3.6 10.4;M5.4 11.2 L5.4 10.4;M7.2 11.2 L7.2 10.4;M0.8 0.6 L10 0.6',
+ alcol:'M1.5 11 L10.5 11 L6 5.8 Z;M6 5.8 L6 1.5;M3.6 1.2 L8.4 1.2',
+ famiglia:'M6 1.6 L1.9 5.7 B0.3 7.5 1.7 10.8 4 10.4 B5.2 10.2 6 9 6 9 B6 9 6.8 10.2 8 10.4 B10.3 10.8 11.7 7.5 10.1 5.7 Z',
+ salute:'M4.4 11 L7.6 11 L7.6 7.6 L11 7.6 L11 4.4 L7.6 4.4 L7.6 1 L4.4 1 L4.4 4.4 L1 4.4 L1 7.6 L4.4 7.6 Z',
+ cura:'O3 3 1.7;O3 9 1.7;M4.3 4.1 L10.8 9.8;M4.3 7.9 L10.8 2.2',
+ auto:'M0.8 3 L0.8 5.6 L2.2 5.6 L3.4 8.4 L8.6 8.4 L9.8 5.6 L11.2 5.6 L11.2 3 Z;O3.3 3 1.2;O8.7 3 1.2',
+ benzina:'R1.8 0.8 5.6 10.4;R3.2 6.6 2.8 3.4;M7.4 8.6 L10.2 8.6 L10.2 3.4 L9 3.4;M1 0.8 L8.2 0.8',
+ bus:'R1.4 2.4 9.2 8.6;M1.4 7.4 L10.6 7.4;M3 5 L3.4 5;M8.6 5 L9 5;O3.8 1.6 1;O8.2 1.6 1',
+ vacanze:'O6 6 2.4;M6 11.4 L6 9.6;M6 0.6 L6 2.4;M0.6 6 L2.4 6;M11.4 6 L9.6 6;M2.2 2.2 L3.6 3.6;M9.8 9.8 L8.4 8.4;M2.2 9.8 L3.6 8.4;M9.8 2.2 L8.4 3.6',
+ istruzione:'M6 2.6 B4.5 1.5 2.6 1.5 1 2 L1 9.8 B2.6 9.3 4.5 9.3 6 10.4 Z;M6 2.6 B7.5 1.5 9.4 1.5 11 2 L11 9.8 B9.4 9.3 7.5 9.3 6 10.4',
+ diverti:'M6 11.2 L7.5 7.4 L11.4 7.2 L8.4 4.8 L9.4 0.9 L6 3.1 L2.6 0.9 L3.6 4.8 L0.6 7.2 L4.5 7.4 Z',
+ vestiti:'M4 11 L1 8.4 L2.5 6.4 L4 7.4 L4 1 L8 1 L8 7.4 L9.5 6.4 L11 8.4 L8 11 B7.2 9.6 4.8 9.6 4 11',
+ lavoro:'R1 1.4 10 7.2;M4.2 8.6 L4.2 10.4 L7.8 10.4 L7.8 8.6;M1 5.2 L11 5.2',
+ multe:'M6 11 L11.2 1.8 L0.8 1.8 Z;M6 4.2 L6 7.6;M6 2.9 L6 3.1',
+ benef:'R1.6 1 8.8 5.6;R1 6.6 10 2.6;M6 1 L6 9.2;M6 9.2 B4.8 11.6 2.8 10.8 3.6 9.2 L6 9.2 B7.2 11.6 9.2 10.8 8.4 9.2',
+ spreco:'M1.6 9.8 L10.4 9.8;M4.4 9.8 L4.4 11.2 L7.6 11.2 L7.6 9.8;M2.8 9.8 L3.6 1 L8.4 1 L9.2 9.8;M5 8 L5 3;M7 8 L7 3',
+ invest:'M1 2 L4.4 6.2 L7 4 L11 9.4;M8 9.4 L11 9.4 L11 6.4',
+ debiti:'R0.8 2.4 10.4 7.2;M0.8 7 L11.2 7;M2.6 4.4 L5.4 4.4',
+ imprev:'O6 6 5.2;M6 9 L6 5.4;M6 3.4 L6 3.6',
+ tasse:'R2 0.8 8 10.4;M4.2 4.2 L7.8 7.8;O4.7 7.3 0.7;O7.3 4.7 0.7',
+ salario:'R0.8 2.6 10.4 6.8;O6 6 1.7;M2.6 6 L2.8 6;M9.2 6 L9.4 6',
+ assegno:'O6 6 5.2;M8 8.2 B4.2 9.6 3.8 2.8 8 3.8;M2.8 6.7 L6.6 6.7;M2.8 5.3 L6.4 5.3',
+ deposito:'M6 11 L6 4.6;M3.6 7 L6 4.6 L8.4 7;M1.4 3.6 L1.4 1.2 L10.6 1.2 L10.6 3.6',
+ risparmi:'R1.4 1.4 9.2 9.2;O6 6 2.2;M6 6 L7.2 7.2',
+ altre:'O6 6 5.2;M6 3.4 L6 8.6;M3.4 6 L8.6 6',
+ gen:'M6 11 L11 6 L6 1 L1 6 Z;O6 6 1.2'};
+var IM={'Casa':'casa','Bollette':'bolletta','Condominio':'condominio','Accessori casa':'accessori','Spesa':'spesa','Ristorante':'ristorante','Caffè':'caffe','Alcol e tabacco':'alcol','Famiglia':'famiglia','Salute':'salute','Cura personale':'cura','Auto':'auto','Benzina':'benzina','Bus':'bus','Vacanze':'vacanze','Istruzione':'istruzione','Divertimento':'diverti','Vestiti':'vestiti','Lavoro':'lavoro','Multe':'multe','Beneficenza':'benef','Spreco':'spreco','Investimenti':'invest','Debiti':'debiti','Imprevisti':'imprev','Tasse':'tasse','Salario':'salario','Assegno Unico':'assegno','Deposito':'deposito','Risparmi':'risparmi','Altre entrate':'altre'};
+function iconOps(name,x,y,sz,rgb){var k=IM[name]||'gen',sc=sz/12,f=function(n){return n.toFixed(2)},X=function(v){return f(x+v*sc)},Y=function(v){return f(y+v*sc)},o=[rgb+' RG '+f(Math.max(0.6,sz*0.085))+' w 1 J 1 j'];
+ IC[k].split(';').forEach(function(sh){var t=sh.replace(/([MLBROZ])/g,' $1 ').trim().split(/\s+/),i=0,p=[],closed=false;
+  while(i<t.length){var c=t[i++],n=function(){return+t[i++]};
+   if(c==='M'){p.push(X(n())+' '+Y(n())+' m')}
+   else if(c==='L'){p.push(X(n())+' '+Y(n())+' l')}
+   else if(c==='B'){var a=[n(),n(),n(),n(),n(),n()];p.push(X(a[0])+' '+Y(a[1])+' '+X(a[2])+' '+Y(a[3])+' '+X(a[4])+' '+Y(a[5])+' c')}
+   else if(c==='R'){var a=[n(),n(),n(),n()];p.push(X(a[0])+' '+Y(a[1])+' '+(a[2]*sc).toFixed(2)+' '+(a[3]*sc).toFixed(2)+' re')}
+   else if(c==='O'){var cx=n(),cy=n(),r=n(),q=r*0.5523;p.push(X(cx+r)+' '+Y(cy)+' m',X(cx+r)+' '+Y(cy+q)+' '+X(cx+q)+' '+Y(cy+r)+' '+X(cx)+' '+Y(cy+r)+' c',X(cx-q)+' '+Y(cy+r)+' '+X(cx-r)+' '+Y(cy+q)+' '+X(cx-r)+' '+Y(cy)+' c',X(cx-r)+' '+Y(cy-q)+' '+X(cx-q)+' '+Y(cy-r)+' '+X(cx)+' '+Y(cy-r)+' c',X(cx+q)+' '+Y(cy-r)+' '+X(cx+r)+' '+Y(cy-q)+' '+X(cx+r)+' '+Y(cy)+' c h')}
+   else if(c==='Z'){closed=true}}
+  o.push(p.join(' ')+(closed?' h':'')+' S')});
+ o.push('0 G 1 w');return o.join(' ')}
 var FR=129.11;
 var CK={mutuo:'Mutuo',altro:'Altro contratto'};
 ui.nv=null;ui.undo=null;ui.sg=null;
@@ -510,8 +556,8 @@ function makePDF(k,its){
   var sy=y;y=cy+2;T('Speso',cx-wid('Speso',8)/2,8,0);y=cy-11;T(eur(tot),cx-wid(eur(tot),12)/2,12,1);y=sy;
   var ly=ytop-14;cd.forEach(function(x){var s0=y;y=ly;cs.push(rgbOf(x.c)+' rg '+(M+190)+' '+(ly-1).toFixed(1)+' 8 8 re f 0 g');T(x.n.slice(0,24),M+204,10,0);T((x.p<1?'<1':Math.round(x.p))+'%',M+400,10,0,1);T(eur(x.v),W-M,10,0,1);y=s0;ly-=15});
   y=ytop-192}
- ct.forEach(function(x){need(20);var p=x[1]/tot,bg=cb(x[0])*(k.length===4?12:1);T(x[0]+(bg?'  ·  budget '+Math.round(x[1]/bg*100)+'%':''),M,10,0);cs.push(rgbOf(cc(x[0]))+' rg 250 '+(y-2)+' '+(p*130).toFixed(1)+' 8 re f 0 g');T(Math.round(p*100)+'%',410,10,0,1);T(eur(x[1]),W-M,10,0,1);y-=16});
- if(ce.length){y-=14;need(40);T('Entrate per categoria',M,13,1);y-=20;ce.forEach(function(x){need(20);T(x[0],M,10,0);T('+ '+eur(x[1]),W-M,10,0,1);y-=16})}
+ ct.forEach(function(x){need(20);var p=x[1]/tot,bg=cb(x[0])*(k.length===4?12:1);cs.push(iconOps(x[0],M,y-2,11,rgbOf(cc(x[0])||'#333333')));T(x[0]+(bg?'  ·  budget '+Math.round(x[1]/bg*100)+'%':''),M+16,10,0);cs.push(rgbOf(cc(x[0]))+' rg 250 '+(y-2)+' '+(p*130).toFixed(1)+' 8 re f 0 g');T(Math.round(p*100)+'%',410,10,0,1);T(eur(x[1]),W-M,10,0,1);y-=16});
+ if(ce.length){y-=14;need(40);T('Entrate per categoria',M,13,1);y-=20;ce.forEach(function(x){need(20);cs.push(iconOps(x[0],M,y-2,11,rgbOf(cc(x[0])||'#333333')));T(x[0],M+16,10,0);T('+ '+eur(x[1]),W-M,10,0,1);y-=16})}
  if(k.length===4){var dc=dtCalc(its),du=dtBus(its),dm=dtCasa(its),ds=dtScuola(its);y-=14;need(320+ds.g.length*56);T('Detrazioni 730',M,13,1);y-=20;T('Spese sanitarie · detraibili ('+dc.l.length+')',M,10,0);T(eur(dc.tot),W-M,10,0,1);y-=16;T('Franchigia',M,10,0);T('- '+eur(FR),W-M,10,0,1);y-=16;T('Base detraibile',M,10,0);T(eur(dc.base),W-M,10,0,1);y-=16;T('Rimborso atteso sanitarie (19%)',M,10,1);T(eur(dc.det),W-M,10,1,1);y-=24;T('Abbonamenti trasporto pubblico · detraibili ('+du.l.length+')',M,10,0);T(eur(du.tot),W-M,10,0,1);y-=16;T('Limite annuo',M,10,0);T(eur(250),W-M,10,0,1);y-=16;T('Rimborso atteso trasporti (19%)',M,10,1);T(eur(du.det),W-M,10,1,1);y-=24;T('Mutuo prima casa · interessi pagati ('+dm.l.length+' rate)',M,10,0);T(eur(dm.ip),W-M,10,0,1);y-=16;T('Tua quota ('+dm.q+'%)',M,10,0);T(eur(dm.share),W-M,10,0,1);y-=16;T('Limite annuo',M,10,0);T(eur(dm.limit),W-M,10,0,1);y-=16;T('Rimborso atteso mutuo (19%)',M,10,1);T(eur(dm.det),W-M,10,1,1);y-=24;ds.g.forEach(function(g){T('Scuola · '+g.n+' · detraibili ('+g.k+')',M,10,0);T(eur(g.tot),W-M,10,0,1);y-=16;T('Limite annuo per alunno',M,10,0);T(eur(1000),W-M,10,0,1);y-=16;T('Rimborso atteso scuola '+g.n+' (19%)',M,10,1);T(eur(g.det),W-M,10,1,1);y-=24});T('Totale rimborso atteso',M,11,1);T(eur(dc.det+du.det+dm.det+ds.det),W-M,11,1,1);y-=18;T('Da indicare nel quadro E del 730/'+(+k+1),M,9,0);y-=14}
  var yr=k.length===4,pf=yr?k+'-01-01':k+'-01',pt=yr?k+'-12-31':k+'-31',ce2=yr?'31/12/'+k:new Date(+k.slice(0,4),+k.slice(5),0).getDate()+'/'+k.slice(5)+'/'+k.slice(0,4),cr2=db.cred.map(function(c){var pp=0,rr=0,res=0,mm=[];(c.mv||[]).forEach(function(m){if(m.d<=pt)res+=m.k==='r'?-m.a:m.a;if(m.d>=pf&&m.d<=pt){if(m.k==='r')rr+=m.a;else pp+=m.a;mm.push({m:m,c:c})}});return{c:c,pp:r2(pp),rr:r2(rr),res:r2(res),mm:mm}}).filter(function(x){return x.mm.length||x.res>0.004});
  if(cr2.length){y-=14;need(70);T('Creditori',M,13,1);y-=20;
@@ -522,7 +568,7 @@ function makePDF(k,its){
   else if(ap.length){T('Residuo da riavere al '+ce2,M,10,1);y-=16;ap.forEach(function(x){need(20);T(x.c.n.slice(0,40)+(x.c.sc?'  ·  entro '+fdt(x.c.sc):''),M,10,0);T(eur(x.res),W-M,10,0,1);y-=16})}
   need(30);T('Totale da riavere al '+ce2,M,11,1);T(eur(r2(ap.reduce(function(t,x){return t+x.res},0))),W-M,11,1,1);y-=18}
  y-=14;need(40);T('Elenco movimenti',M,13,1);y-=20;
- its.slice().sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}).forEach(function(i){need(20);T(i.d.slice(8)+'/'+i.d.slice(5,7),M,9,0);T(i.c+(i.dt?' (detr.)':''),M+45,9,0);T(((i.fn?i.fn+' · ':'')+(i.n||'')).slice(0,38),M+160,9,0);T((i.t==='e'?'+ ':'')+eur(i.a),W-M,9,0,1);y-=14});
+ its.slice().sort(function(a,b){return a.d.localeCompare(b.d)||a.id-b.id}).forEach(function(i){need(20);T(i.d.slice(8)+'/'+i.d.slice(5,7),M,9,0);cs.push(iconOps(i.c,M+45,y-1.6,9,rgbOf(cc(i.c)||'#333333')));T(i.c+(i.dt?' (detr.)':''),M+58,9,0);T(((i.fn?i.fn+' · ':'')+(i.n||'')).slice(0,36),M+172,9,0);T((i.t==='e'?'+ ':'')+eur(i.a),W-M,9,0,1);y-=14});
  var n=pages.length;pages.forEach(function(p,i){p.push('BT /F1 8 Tf '+(W/2-28)+' 24 Td (Pagina '+(i+1)+' di '+n+') Tj ET')});
  var o=[];o[1]='<< /Type /Catalog /Pages 2 0 R >>';
  o[2]='<< /Type /Pages /Kids ['+pages.map(function(_,i){return(5+i*2)+' 0 R'}).join(' ')+'] /Count '+n+' >>';
